@@ -14,11 +14,11 @@
     <v-divider />
 
     <v-list nav density="compact">
-      <v-list-item
+     <!-- v-list-item
         to="/dashboard"
         prepend-icon="mdi-view-dashboard"
         title="Dashboard"
-      />
+      />-->
       
       <v-list-group
         value="documents"
@@ -101,6 +101,24 @@
               class="font-weight-bold"
             >
               {{ rejectedCount }}
+            </v-chip>
+          </template>
+        </v-list-item>
+
+        <v-list-item
+          to="/documents/history"
+          title="History"
+          prepend-icon="mdi-history"
+        >
+          <template #append>
+            <v-chip
+              v-if="historyCount > 0"
+              size="x-small"
+              color="grey"
+              variant="flat"
+              class="font-weight-bold"
+            >
+              {{ historyCount }}
             </v-chip>
           </template>
         </v-list-item>

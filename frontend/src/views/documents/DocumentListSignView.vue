@@ -1,62 +1,92 @@
 <template>
   <v-container>
-    <h2>Documents To Sign</h2>
+    <v-card elevation="2">
+      <!-- HEADER -->
+      <v-card-title class="d-flex align-center justify-space-between">
+        <div>
+          <h3 class="mb-1">Documents To Sign</h3>
+          <small class="text-medium-emphasis">
+            Showing {{ filteredDocs.length }} of {{ docs.length }} documents
+          </small>
+        </div>
 
-    <v-progress-linear
-      v-if="loading"
-      indeterminate
-      color="primary"
-      class="mb-3"
-    />
+        <v-chip
+          color="primary"
+          variant="tonal"
+        >
+          {{ docs.length }} Total
+        </v-chip>
+      </v-card-title>
 
-    <v-alert v-if="!loading && docs.length === 0" type="info">
-      No documents pending your signature
-    </v-alert>
+      <v-divider />
 
-    <v-list v-else>
-      <v-list-item
-        v-for="doc in docs"
-        :key="doc.id"
-      >
-        <v-list-item-title>{{ doc.title }}</v-list-item-title>
-        <v-list-item-subtitle>
-          Uploaded at {{ formatDate(doc.created_at) }}
-        </v-list-item-subtitle>
+      <v-card-text>
+        <!-- SEARCH -->
+        <v-text-field
+          v-model="search"
+          label="Search document"
+          placeholder="Type document title..."
+          prepend-inner-icon="mdi-magnify"
+          variant="outlined"
+          clearable
+          class="mb-4"
+        />
 
-        <template #append>
-          <v-btn
-            icon="mdi-eye"
-            size="small"
-            @click="goDetail(doc.id)"
-          />
-          <v-btn
-            icon="mdi-pencil"
-            size="small"
-            color="primary"
+        <!-- LOADING -->
+        <v-progress-linear
+          v-if="loading"
+          indeterminate
+          color="primary"
+          class="mb-3"
+        />
+
+        <!-- EMPTY -->
+        <v-alert
+          v-if="!loading && filteredDocs.length === 0"
+          type="info"
+          variant="tonal"
+        >
+          No documents pending your signature
+        </v-alert>
+
+        <!-- LIST -->
+        <v-list v-else>
+          <v-list-item
+            v-for="doc in filteredDocs"
+            :key="doc.id"
             @click="goSign(doc.id)"
-          />
-        </template>
-      </v-list-item>
-    </v-list>
+            class="doc-item"
+          >
+            <v-list-item-title class="font-weight-medium">
+              {{ doc.title }}
+            </v-list-item-title>
+
+            <v-list-item-subtitle>
+              Uploaded at {{ formatDate(doc.created_at) }}
+            </v-list-item-subtitle>
+          </v-list-item>
+        </v-list>
+      </v-card-text>
+    </v-card>
   </v-container>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/services/api'
-
 
 const router = useRouter()
 
 const docs = ref([])
 const loading = ref(false)
+const search = ref('')
 
 const fetchDocs = async () => {
   loading.value = true
   try {
     const { data } = await api.get('/documents/actions/to-sign')
-    docs.value = data.data
+    docs.value = data.data || []
   } catch (err) {
     console.error('Failed to fetch documents', err)
   } finally {
@@ -64,8 +94,20 @@ const fetchDocs = async () => {
   }
 }
 
-const goDetail = (id) => router.push(`/list-sign/${id}`)
-const goSign = (id) => router.push(`/documents/${id}/sign`)
+const filteredDocs = computed(() => {
+  if (!search.value) return docs.value
+
+  return docs.value.filter(doc =>
+    doc.title.toLowerCase().includes(search.value.toLowerCase())
+  )
+})
+
+const goSign = (id) => {
+  router.push({
+    name: 'document-sign',
+    params: { id }
+  })
+}
 
 const formatDate = (date) =>
   new Date(date).toLocaleDateString('id-ID', {
@@ -76,3 +118,16 @@ const formatDate = (date) =>
 
 onMounted(fetchDocs)
 </script>
+
+<style scoped>
+.doc-item {
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background-color 0.2s ease;
+}
+
+.doc-item:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+</style>
+

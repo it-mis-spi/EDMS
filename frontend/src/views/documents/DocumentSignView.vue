@@ -229,7 +229,7 @@
            <div class="reject-body">{{ tempTextContent }}</div>
         </div>
 
-        <div v-else-if="activeTool === 'name'" class="text-content">{{ userName }}</div>
+        <div v-else-if="activeTool === 'name'" class="text-content">{{ userFull_Name }}</div>
         <div v-else-if="activeTool === 'date'" class="text-content">{{ getTodayFormatted() }}</div>
         <div v-else class="text-content">Type here...</div>
       </div>
@@ -309,6 +309,7 @@ const pdfBlobUrl = ref(null)
 const userSignatureUrl = ref(null)
 const userSignature2Url = ref(null)
 const userName = ref('')
+const userFull_Name = ref('')
 const pdfWrapper = ref(null)
 
 // --- STATE ---

@@ -95,18 +95,6 @@
               <v-chip :color="statusColor(doc.status)" size="small" class="ml-2">
                 In Progress
               </v-chip>
-              
-              <v-btn
-                icon
-                variant="text"
-                color="primary"
-                size="small"
-                :loading="downloadingId === doc.id"
-                @click.stop="downloadDocument(doc)"
-              >
-                <v-icon>mdi-download</v-icon>
-                <v-tooltip activator="parent" location="top">Download PDF</v-tooltip>
-              </v-btn>
             </div>
           </template>
         </v-list-item>

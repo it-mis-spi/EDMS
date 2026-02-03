@@ -22,6 +22,12 @@ export default {
       name: 'documents-rejected',
       component: () => import('@/views/documents/DocumentRejectView.vue'),
     },
+    
+    {
+      path: 'history',
+      name: 'documents-history',
+      component: () => import('@/views/documents/DocumentHistoryView.vue'),
+    },
     {
       path: 'upload',
       name: 'documents-upload',

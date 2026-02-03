@@ -152,11 +152,15 @@
       </div>
     </v-card>
 
-    <v-dialog v-model="sendDialog.visible" max-width="400">
+    <v-dialog v-model="sendDialog.visible" max-width="420">
   <v-card>
-    <v-card-title>Select Signers</v-card-title>
 
-    <!-- Tabs -->
+    <!-- TITLE -->
+    <v-card-title class="text-h6">
+      Select Signers
+    </v-card-title>
+
+    <!-- TABS -->
     <v-tabs
       v-model="activeTab"
       color="primary"
@@ -166,12 +170,20 @@
       <v-tab value="user">User</v-tab>
     </v-tabs>
 
-    <v-card-text>
-      <v-window v-model="activeTab">
+    <!-- CONTENT -->
+    <v-card-text class="pt-6">
+      <v-window
+        v-model="activeTab"
+        class="window-fix"
+      >
+
         <!-- TAB SCHEMA -->
-        <v-window-item value="schema">
-          <!-- SCHEMA SELECT -->
-          <v-select
+        <v-window-item
+          value="schema"
+          class="window-item-fix"
+        >
+          <div class="d-flex flex-column ga-4">
+            <v-autocomplete
             v-model="sendDialog.selectedSchema"
             :items="schemaOptions"
             item-title="name"
@@ -180,40 +192,52 @@
             placeholder="Type to search schema..."
             variant="outlined"
             clearable
+            auto-select-first="false"
             @update:modelValue="onSchemaChange"
           />
 
-          <!-- SIGNER DISPLAY (READ ONLY) -->
-          <v-text-field
-            label="Signer order"
-            variant="outlined"
-            readonly
-            :model-value="signerDisplay"
-            placeholder="Signer will be auto assigned"
-          />
+
+            <v-text-field
+              label="Signer order"
+              variant="outlined"
+              readonly
+              :model-value="signerDisplay"
+              placeholder="Signer will be auto assigned"
+            />
+          </div>
         </v-window-item>
-
-
         <!-- TAB USER -->
-        <v-window-item value="user">
-          <v-select
+        <v-window-item
+          value="user"
+          class="window-item-fix"
+        >
+          <v-autocomplete
             v-model="sendDialog.selectedUsers"
-            :items="users"
+            v-model:search="userSearch"
+            :items="filteredUsers"
             item-title="name"
-            item-value="id"
+            return-object
             label="Select users"
+            placeholder="Type to search users..."
             multiple
             chips
             closable-chips
             variant="outlined"
+            clearable
+            hide-no-data
           />
         </v-window-item>
+
       </v-window>
     </v-card-text>
 
-    <v-card-actions>
+    <!-- ACTIONS -->
+    <v-card-actions class="px-6 pb-4">
       <v-spacer />
-      <v-btn variant="text" @click="sendDialog.visible = false">
+      <v-btn
+        variant="text"
+        @click="sendDialog.visible = false"
+      >
         Cancel
       </v-btn>
       <v-btn
@@ -224,6 +248,7 @@
         Send
       </v-btn>
     </v-card-actions>
+
   </v-card>
 </v-dialog>
 
@@ -259,11 +284,10 @@ const searchQuery = ref("")
 
 /* Dialog Send */
 const sendDialog = reactive({
-  visible: false,
-  docId: null,
-  selectedSchema: null,   // ⬅️ hanya satu
-  selectedUsers: []       // otomatis dari schema
+  selectedSchema: null,
+  selectedUsers: []
 })
+
 
 const onSchemaChange = (schemaId) => {
   // Jika schema dihapus, JANGAN hapus signer
@@ -280,33 +304,42 @@ const onSchemaChange = (schemaId) => {
   sendDialog.selectedUsers = signers.map(s => s.id)
 }
 
+const userSearch = ref('')
 
-    import { computed } from 'vue'
+const filteredUsers = computed(() => {
+  if (!userSearch.value) return []
 
-    const signerDisplay = computed(() => {
-      if (!sendDialog.selectedUsers.length) return ''
+  const keyword = userSearch.value.toLowerCase()
+  return users.value.filter(user =>
+    user.name.toLowerCase().includes(keyword)
+  )
+})
 
-      return sendDialog.selectedUsers
-        .map((userId, index) => {
-          const user = users.value.find(u => u.id === userId)
-          return user ? `${index + 1}. ${user.name}` : null
-        })
-        .filter(Boolean)
-        .join('  →  ')
-    })
+import { watch } from 'vue'
 
-// Contoh ID user (sesuaikan dengan database Anda)
-const SCHEMA_SIGNER_MAP = {
-  po_material: [
-    { id: 13, name: 'Irfan' },
-    { id: 14, name: 'Kamal' },
-    { id: 15, name: 'Sakatomo' }
-  ],
-  product_master_circulation: [
-    { id: 4, name: 'Budi' },
-    { id: 6, name: 'Andi' }
-  ]
-}
+watch(
+  () => sendDialog.selectedSchema,
+  (schemaId) => {
+    // Reset user setiap schema berubah
+    sendDialog.selectedUsers = []
+
+    // Jika schema valid → assign signer otomatis
+    if (schemaId && SCHEMA_SIGNER_MAP[schemaId]) {
+      sendDialog.selectedUsers = [...SCHEMA_SIGNER_MAP[schemaId]]
+    }
+  }
+)
+
+import { computed } from 'vue'
+
+const signerDisplay = computed(() => {
+  if (!sendDialog.selectedUsers.length) return ''
+
+  return sendDialog.selectedUsers
+    .map((user, index) => `${index + 1}. ${user.name}`)
+    .join('  →  ')
+})
+
 
 const schemaOptions = [
   {
@@ -318,6 +351,21 @@ const schemaOptions = [
     name: 'Product Master Circulation'
   }
 ]
+// Contoh ID user (sesuaikan dengan database Anda)
+const SCHEMA_SIGNER_MAP = {
+  po_material: [
+    { id: 13, name: 'Irfan' },
+    { id: 14, name: 'Kamal' },
+    { id: 15, name: 'Sakatomo'}
+  ],
+  product_master_circulation: [
+    { id: 4, name: 'Budi' },
+    { id: 6, name: 'Andi' }
+  ]
+}
+
+
+
 
 
 
@@ -376,6 +424,7 @@ const performSearch = () => {
 
 
 
+
 /* ===============================
  * ACTIONS
  * =============================== */
@@ -390,8 +439,6 @@ const openSendDialog = (doc) => {
 }
 
 const confirmSend = async () => {
-  // Schema OPTIONAL → tidak divalidasi
-
   if (!sendDialog.selectedUsers.length) {
     alert('Select at least one signer')
     activeTab.value = 'user'
@@ -399,9 +446,9 @@ const confirmSend = async () => {
   }
 
   const payload = {
-    schema: sendDialog.selectedSchema, // bisa null
-    signers: sendDialog.selectedUsers.map((userId, index) => ({
-      user_id: userId,
+    schema: sendDialog.selectedSchema,
+    signers: sendDialog.selectedUsers.map((user, index) => ({
+      user_id: user.id,
       order: index + 1
     }))
   }
@@ -415,6 +462,7 @@ const confirmSend = async () => {
     alert(err.response?.data?.message || 'Send failed')
   }
 }
+
 
 
 
@@ -466,11 +514,11 @@ onMounted(async () => {
 
 
 <style scoped>
-.gap-2 { gap: 8px; }
-.document-item {
-    border-bottom: 1px solid rgba(0,0,0,0.05);
+.window-fix {
+  overflow: visible !important;
 }
-.document-item:last-child {
-    border-bottom: none;
+
+.window-item-fix {
+  overflow: visible !important;
 }
 </style>
