@@ -551,4 +551,89 @@ export const downloadDocument = async (req, res) => {
 }
 
 
+/* ===============================
+ * History Documents (Signed by User)
+ * =============================== */
+export const historyDocuments = async (req, res) => {
+  try {
+    const userId = req.user.id
+    
+    // 1. Ambil Parameter Pagination & Search
+    const { search, page = 1, limit = 10 } = req.query
+    const offset = (parseInt(page) - 1) * parseInt(limit)
 
+    // 2. Siapkan Array Values untuk Query Parameter
+    let values = [userId]
+    let paramCounter = 1
+
+    // 3. Base Query Condition
+    // Kita cari dokumen yang ada ID-nya di tabel document_signatures milik user ini
+    let whereClause = `WHERE ds.user_id = $${paramCounter}`
+
+    // 4. Tambahkan Filter Search (Optional)
+    if (search) {
+      paramCounter++
+      values.push(`%${search}%`)
+      whereClause += ` AND d.title ILIKE $${paramCounter}`
+    }
+
+    // 5. Query Data Utama
+    // Kita gunakan MAX(ds.created_at) untuk mendapatkan waktu tanda tangan TERAKHIR 
+    // jika user tanda tangan lebih dari sekali di dokumen yang sama.
+    const queryData = `
+      SELECT 
+        d.id, 
+        d.title, 
+        d.status, 
+        d.file_path,
+        d.created_at as doc_created_at,
+        MAX(ds.created_at) as signed_at
+      FROM documents d
+      JOIN document_signatures ds ON d.id = ds.document_id
+      ${whereClause}
+      GROUP BY d.id
+      ORDER BY signed_at DESC
+      LIMIT $${paramCounter + 1} OFFSET $${paramCounter + 2}
+    `
+
+    // Masukkan limit dan offset ke values
+    const queryValues = [...values, parseInt(limit), offset]
+
+    // 6. Query Total Count (Untuk Pagination)
+    // Menggunakan COUNT(DISTINCT d.id) karena satu dokumen bisa punya multiple signature row
+    const queryCount = `
+      SELECT COUNT(DISTINCT d.id) as total 
+      FROM documents d
+      JOIN document_signatures ds ON d.id = ds.document_id
+      ${whereClause}
+    `
+
+    // 7. Eksekusi Query
+    const [dataResult, countResult] = await Promise.all([
+      db.query(queryData, queryValues),
+      db.query(queryCount, values)
+    ])
+
+    const totalItems = parseInt(countResult.rows[0].total)
+    const totalPages = Math.ceil(totalItems / parseInt(limit))
+
+    // 8. Return Response
+    return res.json({
+      success: true,
+      data: dataResult.rows,
+      meta: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total: totalItems,
+        totalPages: totalPages
+      }
+    })
+
+  } catch (err) {
+    console.error('HISTORY DOCUMENTS ERROR:', err)
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to fetch history documents',
+    })
+  }
+}

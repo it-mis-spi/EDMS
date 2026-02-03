@@ -12,6 +12,7 @@ import {
   sendDocument,
   getDocumentsToSign,
   downloadDocument,
+  historyDocuments
 } from '../controllers/document.controller.js'
 
 const router = Router()
@@ -25,7 +26,7 @@ router.get('/', auth, listDocuments)
 router.post('/', auth, upload.single('file'), uploadDocument)
 router.get('/need-sign-count', auth, getNeedSignCount)
 router.get('/count', auth, getDocumentCount)
-/* METADATA (JSON) */
+router.get('/history', auth, historyDocuments)
 router.get('/:id', auth, getDocumentById)
 
 /* FILE (PDF) */
