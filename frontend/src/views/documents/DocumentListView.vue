@@ -170,6 +170,7 @@
       <v-window v-model="activeTab">
         <!-- TAB SCHEMA -->
         <v-window-item value="schema">
+          <!-- SCHEMA SELECT -->
           <v-select
             v-model="sendDialog.selectedSchema"
             :items="schemaOptions"
@@ -179,6 +180,16 @@
             placeholder="Type to search schema..."
             variant="outlined"
             clearable
+            @update:modelValue="onSchemaChange"
+          />
+
+          <!-- SIGNER DISPLAY (READ ONLY) -->
+          <v-text-field
+            label="Signer order"
+            variant="outlined"
+            readonly
+            :model-value="signerDisplay"
+            placeholder="Signer will be auto assigned"
           />
         </v-window-item>
 
@@ -255,22 +266,38 @@ const sendDialog = reactive({
 })
 
 const onSchemaChange = (schemaId) => {
-  if (!schemaId) {
-    sendDialog.selectedUsers = []
-    return
-  }
+  // Jika schema dihapus, JANGAN hapus signer
+  if (!schemaId) return
 
-  const signers = SCHEMA_SIGNER_MAP[schemaId] || []
+  // Jika user sudah memilih signer manual, jangan override
+  if (sendDialog.selectedUsers.length > 0) return
 
-  // Ambil hanya ID user dan pertahankan urutan
+  const signers = SCHEMA_SIGNER_MAP[schemaId]
+
+  if (!signers) return
+
+  // Auto assign hanya jika masih kosong
   sendDialog.selectedUsers = signers.map(s => s.id)
-
-  // Otomatis pindah ke TAB User
-  activeTab.value = 'user'
 }
+
+
+    import { computed } from 'vue'
+
+    const signerDisplay = computed(() => {
+      if (!sendDialog.selectedUsers.length) return ''
+
+      return sendDialog.selectedUsers
+        .map((userId, index) => {
+          const user = users.value.find(u => u.id === userId)
+          return user ? `${index + 1}. ${user.name}` : null
+        })
+        .filter(Boolean)
+        .join('  →  ')
+    })
+
 // Contoh ID user (sesuaikan dengan database Anda)
 const SCHEMA_SIGNER_MAP = {
-  pu_material: [
+  po_material: [
     { id: 13, name: 'Irfan' },
     { id: 14, name: 'Kamal' },
     { id: 15, name: 'Sakatomo' }
@@ -357,26 +384,22 @@ const goDetail = (id) => router.push(`/documents/${id}`)
 const openSendDialog = (doc) => {
   sendDialog.docId = doc.id
   sendDialog.selectedUsers = []
-  sendDialog.selectedSchemas = []
-  activeTab.value = 'schema'
+  sendDialog.selectedSchema = null // ⬅️ satu schema
+  activeTab.value = 'user'          // ⬅️ langsung ke user
   sendDialog.visible = true
 }
 
 const confirmSend = async () => {
-  if (!sendDialog.selectedSchema) {
-    alert('Select schema first')
-    activeTab.value = 'schema'
-    return
-  }
+  // Schema OPTIONAL → tidak divalidasi
 
   if (!sendDialog.selectedUsers.length) {
-    alert('No signer assigned')
+    alert('Select at least one signer')
     activeTab.value = 'user'
     return
   }
 
   const payload = {
-    schema: sendDialog.selectedSchema,
+    schema: sendDialog.selectedSchema, // bisa null
     signers: sendDialog.selectedUsers.map((userId, index) => ({
       user_id: userId,
       order: index + 1
@@ -393,17 +416,6 @@ const confirmSend = async () => {
   }
 }
 
-
-const deleteDocument = async (id) => {
-  if (!confirm('Delete this draft document?')) return
-
-  try {
-    await api.delete(`/documents/${id}`)
-    await fetchDocuments()
-  } catch (err) {
-    alert(err.response?.data?.message || 'Delete failed')
-  }
-}
 
 
 

@@ -143,7 +143,7 @@
           <div class="text-caption text-center font-weight-bold mb-1" style="font-size: 10px;">SIZE: {{ globalFontSize }}</div>
           <v-number-input
             v-model="globalFontSize"
-            :min="8"
+            :min="15"
             :max="30"
             :step="1"
             control-variant="stacked"
