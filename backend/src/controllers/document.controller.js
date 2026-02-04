@@ -550,20 +550,17 @@ export const downloadDocument = async (req, res) => {
   }
 }
 
-
 /* ===============================
  * History Documents (Signed / Rejected by User)
  * =============================== */
 export const historyDocuments = async (req, res) => {
   try {
     const userId = req.user.id
-
     const { search, page = 1, limit = 10 } = req.query
     const offset = (parseInt(page) - 1) * parseInt(limit)
 
     let values = [userId]
     let paramCounter = 1
-
     let whereClause = `WHERE ds.user_id = $${paramCounter}`
 
     if (search) {
@@ -574,21 +571,16 @@ export const historyDocuments = async (req, res) => {
 
     const queryData = `
       SELECT 
-        d.id               AS document_id,
-        d.title            AS document_title,
-        d.status           AS document_status,
-        d.created_at       AS document_created_at,
-
-        u.id               AS user_id,
-        u.name             AS user_name,
-
-        MAX(ds.created_at) AS signed_at
+        d.id AS document_id,
+        d.title AS document_title,
+        d.status AS document_status,
+        d.created_at AS document_created_at,
+        u_creator.full_name AS document_created_by_name
       FROM documents d
-      JOIN document_signatures ds ON d.id = ds.document_id
-      JOIN users u ON u.id = ds.user_id
+      LEFT JOIN users u_creator ON u_creator.id = d.created_by
+      JOIN document_signatures ds ON ds.document_id = d.id
       ${whereClause}
-      GROUP BY d.id, u.id
-      ORDER BY signed_at DESC
+      ORDER BY d.created_at DESC
       LIMIT $${paramCounter + 1} OFFSET $${paramCounter + 2}
     `
 
@@ -597,7 +589,7 @@ export const historyDocuments = async (req, res) => {
     const queryCount = `
       SELECT COUNT(DISTINCT d.id) AS total
       FROM documents d
-      JOIN document_signatures ds ON d.id = ds.document_id
+      JOIN document_signatures ds ON ds.document_id = d.id
       ${whereClause}
     `
 
@@ -609,19 +601,17 @@ export const historyDocuments = async (req, res) => {
     const totalItems = parseInt(countResult.rows[0].total)
     const totalPages = Math.ceil(totalItems / parseInt(limit))
 
-    // 🔥 INI BAGIAN PALING PENTING
     const mappedData = dataResult.rows.map(row => ({
       status: row.document_status,
-      created_at: row.signed_at,
-
+      created_at: row.document_created_at ? row.document_created_at.toISOString() : null,
       user: {
-        id: row.user_id,
-        name: row.user_name
+        id: userId,
+        name: row.document_created_by_name || '-'
       },
-
       document: {
         id: row.document_id,
-        title: row.document_title
+        title: row.document_title,
+        created_by: row.document_created_by_name || '-'
       }
     }))
 
@@ -635,7 +625,6 @@ export const historyDocuments = async (req, res) => {
         totalPages
       }
     })
-
   } catch (err) {
     console.error('HISTORY DOCUMENTS ERROR:', err)
     return res.status(500).json({

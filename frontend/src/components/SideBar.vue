@@ -194,6 +194,7 @@ const pendingCount = computed(() => docStore.pendingCount)
 const signedCount = computed(() => docStore.signedCount)
 const inProgressCount = computed(() => docStore.inProgressCount)
 const rejectedCount = computed(() => docStore.rejectedCount)
+const historyCount = computed(() => docStore.historyCount)
 
 // Load semua data saat sidebar muncul
 onMounted(() => {

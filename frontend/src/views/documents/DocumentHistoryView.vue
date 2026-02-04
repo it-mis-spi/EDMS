@@ -16,27 +16,30 @@
 
     <!-- SEARCH -->
     <v-card class="mb-4">
-      <v-text-field
-        v-model="searchQuery"
-        prepend-inner-icon="mdi-magnify"
-        label="Cari dokumen / user..."
-        variant="outlined"
-        density="compact"
-        hide-details
-        clearable
-        single-line
-      >
-        <template #append-inner>
-          <v-btn
-            size="small"
-            color="primary"
-            height="32"
-          >
-            Search
-          </v-btn>
-        </template>
-      </v-text-field>
-    </v-card>
+        <v-text-field
+            v-model="searchQuery"
+            prepend-inner-icon="mdi-magnify"
+            label="Search Document / Created by"
+            variant="outlined"
+            density="compact"
+            hide-details
+            clearable
+            single-line
+            @keyup.enter="performSearch"
+        >
+            <template #append-inner>
+            <v-btn
+                size="small"
+                color="primary"
+                height="32"
+                @click="performSearch"
+            >
+                Search
+            </v-btn>
+            </template>
+        </v-text-field>
+        </v-card>
+
 
     <!-- EMPTY -->
     <v-alert
@@ -77,14 +80,14 @@
 
         <!-- CREATED BY -->
         <td>
-          {{ doc.user?.name || '-' }}
+        {{ doc.document?.created_by || '-' }}
         </td>
 
         <!-- TIME -->
         <td>
-          {{ formatDate(doc.created_at) }}
+        {{ formatDate(doc.document?.created_at || '-') }}
         </td>
-
+        
         <!-- STATUS -->
         <td class="text-center">
           <v-chip
@@ -139,10 +142,20 @@ const searchQuery = ref('')
  * FILTER ONLY SIGNED & REJECTED
  * =============================== */
 const documents = computed(() => {
-  return rawDocuments.value.filter(doc =>
-    doc.status === 'signed' || doc.status === 'rejected'
-  )
+  return rawDocuments.value
+    .filter(doc =>
+      doc.status === 'signed' || doc.status === 'rejected'
+    )
+    .filter(doc => {
+      if (!searchQuery.value) return true
+      const q = searchQuery.value.toLowerCase()
+      return (
+        (doc.document?.title?.toLowerCase().includes(q) ?? false) ||
+        (doc.document?.created_by?.toLowerCase().includes(q) ?? false)
+      )
+    })
 })
+
 
 /* ===============================
  * METHODS
@@ -182,15 +195,21 @@ const performSearch = () => {
 /* ===============================
  * HELPERS
  * =============================== */
-const formatDate = (date) => {
-  return new Date(date).toLocaleDateString('id-ID', {
-    day: 'numeric',
+const formatDate = (dateString) => {
+  if (!dateString) return '-'
+
+  const date = new Date(dateString + 'Z') // tambahkan 'Z' supaya JS anggap UTC
+  return date.toLocaleString('id-ID', {
+    day: '2-digit',
     month: 'short',
     year: 'numeric',
     hour: '2-digit',
-    minute: '2-digit'
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false
   })
 }
+
 
 const statusColor = (status) => {
   return status === 'signed' ? 'success' : 'error'
