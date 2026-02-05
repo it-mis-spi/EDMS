@@ -16,3 +16,15 @@ onMounted(async () => {
   await auth.init()
 })
 </script>
+<style>
+html, body, #app {
+  height: 100%;
+  margin: 0;
+}
+
+/* HILANGKAN BACKGROUND DEFAULT VUETIFY */
+.v-application,
+.v-main {
+  background: #f4f7fb !important;
+}
+</style>

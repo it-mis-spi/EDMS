@@ -253,6 +253,37 @@
 </v-dialog>
 
   </v-container>
+  <v-dialog v-model="deleteDialog" width="420">
+  <v-card rounded="xl">
+    <v-card-title class="text-h6">
+      Delete Document
+    </v-card-title>
+
+    <v-card-text>
+      Document will be permanently deleted.
+      This action cannot be undone.
+    </v-card-text>
+
+    <v-card-actions class="justify-end">
+      <v-btn
+        variant="text"
+        @click="deleteDialog = false"
+        :disabled="deleteLoading"
+      >
+        Cancel
+      </v-btn>
+
+      <v-btn
+        color="error"
+        :loading="deleteLoading"
+        @click="confirmDelete"
+      >
+        Delete
+      </v-btn>
+    </v-card-actions>
+  </v-card>
+</v-dialog>
+
 </template>
 
 <script setup>
@@ -410,7 +441,7 @@ const fetchUsers = async () => {
 
 const fetchSchemas = async () => {
   try {
-    const { data } = await api.get('/schemas')
+    const { data } = await api.get('/users')
     schemas.value = data.data || []
   } catch (err) {
     console.error('Failed to fetch schemas', err)
@@ -463,6 +494,38 @@ const confirmSend = async () => {
   }
 }
 
+
+const deleteDialog = ref(false)
+const deleteLoading = ref(false)
+const selectedId = ref(null)
+
+const deleteDocument = (id) => {
+  selectedId.value = id
+  deleteDialog.value = true
+}
+
+const confirmDelete = async () => {
+  if (!selectedId.value) return
+
+  deleteLoading.value = true
+  try {
+    await api.delete(`/documents/${selectedId.value}`)
+
+    deleteDialog.value = false
+    selectedId.value = null
+
+    // reload table
+    await fetchDocuments()
+
+  } catch (err) {
+    alert(
+      err?.response?.data?.message ||
+      'Failed to delete document'
+    )
+  } finally {
+    deleteLoading.value = false
+  }
+}
 
 
 
