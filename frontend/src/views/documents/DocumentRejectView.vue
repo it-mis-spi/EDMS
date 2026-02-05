@@ -17,7 +17,7 @@
       <v-text-field
         v-model="searchQuery"
         prepend-inner-icon="mdi-magnify"
-        label="Cari judul dokumen..."
+        label="Search for document title..."
         variant="outlined"
         hide-details
         density="compact"
@@ -48,8 +48,8 @@
       variant="tonal"
       color="grey-darken-2"
     >
-      <span v-if="searchQuery">Tidak ditemukan dokumen dengan kata kunci "{{ searchQuery }}"</span>
-      <span v-else>No rejected documents. Good job! 👍</span>
+      <span v-if="searchQuery">No documents found with keywords "{{ searchQuery }}"</span>
+      <span v-else>No rejected documents</span>
     </v-alert>
 
     <v-progress-linear

@@ -296,7 +296,7 @@ export const signBulkDocument = async (req, res) => {
 
     // Ambil Data User (Nama & Tanda Tangan)
     const userRes = await db.query(
-      `SELECT name, sign, sign2 FROM users WHERE id = $1 LIMIT 1`,
+      `SELECT full_name, sign, sign2 FROM users WHERE id = $1 LIMIT 1`,
       [userId]
     )
 
@@ -304,7 +304,7 @@ export const signBulkDocument = async (req, res) => {
       return res.status(400).json({ success: false, message: 'User not found' })
     }
 
-    const { name: userName, sign, sign2 } = userRes.rows[0]
+    const { full_name: userFull_Name, sign, sign2 } = userRes.rows[0]
 
     // 2. Persiapan PDF & Font
     const pdfPath = path.resolve(document.file_path)
@@ -507,7 +507,7 @@ export const signBulkDocument = async (req, res) => {
         const fontSize = fontRatio * width
 
         const y = height - (el.yRatio * height) - fontSize
-        const content = el.type === 'name' ? userName : el.content || ''
+        const content = el.type === 'name' ? userFull_Name : el.content || ''
 
         pdfPage.drawText(content, {
           x,

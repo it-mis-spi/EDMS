@@ -7,5 +7,12 @@
 </template>
 
 <script setup>
-  //
+import { onMounted } from 'vue'
+import { useAuthStore } from '@/stores/auth.store'
+
+const auth = useAuthStore()
+
+onMounted(async () => {
+  await auth.init()
+})
 </script>

@@ -1,0 +1,11 @@
+html, body, #app {
+  background: #e7f0fb !important; /* samakan dengan warna tengah */
+}
+
+.v-application {
+  background: #e7f0fb !important;
+}
+
+.v-main {
+  background: transparent !important;
+}

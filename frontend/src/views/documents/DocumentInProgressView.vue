@@ -17,7 +17,7 @@
       <v-text-field
         v-model="searchQuery"
         prepend-inner-icon="mdi-magnify"
-        label="Cari judul dokumen..."
+        label="Search for document title..."
         variant="outlined"
         hide-details
         density="compact"

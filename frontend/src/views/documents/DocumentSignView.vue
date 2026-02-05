@@ -181,13 +181,15 @@
         <v-card-text class="pt-4">
           <p class="mb-2 text-body-2">Masukkan alasan penolakan:</p>
           <v-textarea
-            v-model="rejectNote"
-            label="Reason / Note"
-            variant="outlined"
-            rows="3"
-            auto-grow
-            hide-details
-          ></v-textarea>
+          v-model="rejectNote"
+          label="Reason / Note"
+          variant="outlined"
+          rows="3"
+          auto-grow
+          counter="99"
+          maxlength="99"
+          :rules="[v => v.length <= 99 || 'Maksimal 99 karakter']"
+        ></v-textarea>
         </v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
@@ -248,7 +250,8 @@
           width: el.width + 'px',
           fontSize: el.fontSize + 'px' 
         }"
-        @mousedown="startDrag($event, index)"
+        @mousedown.capture="prepareDrag($event, index)"
+
       >
         <div class="sig-floating-actions">
           <v-btn color="error" icon="mdi-delete" size="x-small" @click.stop="removeElement(index)"></v-btn>
@@ -269,12 +272,11 @@
           :contenteditable="el.type === 'text'"
           v-editable="el.content"
           @input="updateText($event, index)"
-          @mousedown.stop
           :data-placeholder="el.type === 'text' ? 'Type text here...' : ''"
         >
         </div>
         
-        <div class="resize-handle" @mousedown.stop="startResize($event, index)" />
+        <div v-if="['signature','signature2','reject_stamp'].includes(el.type)" class="resize-handle" @mousedown.stop="startResize($event, index)"></div>
       </div>
     </div>
   </v-container>
@@ -346,7 +348,7 @@ const confirmReject = () => {
 
   const today = getTodayFormatted()
   // Format Stamp: By: Name [Enter] Date: DD/MM/YYYY [Enter] Note: ...
-  const stampContent = `By: ${userName.value}\nDate: ${today}\nNote: ${rejectNote.value}`
+  const stampContent = `By: ${userFull_Name.value}\nDate: ${today}\nNote: ${rejectNote.value}`
 
   activeTool.value = 'reject_stamp'
   tempTextContent.value = stampContent
@@ -381,7 +383,7 @@ const placeToDraft = () => {
   if (activeTool.value === 'reject_stamp') {
     contentToSave = tempTextContent.value
   } else if (activeTool.value === 'name') {
-    contentToSave = userName.value
+    contentToSave = userFull_Name.value
   } else if (activeTool.value === 'date') {
     contentToSave = getTodayFormatted()
   } else if (activeTool.value === 'text') {
@@ -411,22 +413,65 @@ const removeElement = (index) => {
 }
 
 /* ================= DRAG & RESIZE ================= */
-let dragIdx = -1, startMouseX = 0, startMouseY = 0, startElX = 0, startElY = 0
-const startDrag = (e, index) => {
+let dragIdx = -1
+let startMouseX = 0
+let startMouseY = 0
+let startElX = 0
+let startElY = 0
+let isDragging = false
+const DRAG_THRESHOLD = 4
+
+const prepareDrag = (e, index) => {
+
+  if (e.target.closest('.sig-floating-actions')) return
+  if (e.target.closest('.resize-handle')) return
+
   dragIdx = index
   startMouseX = e.clientX
   startMouseY = e.clientY
   startElX = placedElements.value[index].x
   startElY = placedElements.value[index].y
-  window.addEventListener('mousemove', onDrag)
-  window.addEventListener('mouseup', stopDrag)
+  isDragging = false
+
+  window.addEventListener('mousemove', detectDrag)
+  window.addEventListener('mouseup', cancelPrepare)
 }
+
+const detectDrag = (e) => {
+  if (dragIdx === -1) return
+
+  const dx = Math.abs(e.clientX - startMouseX)
+  const dy = Math.abs(e.clientY - startMouseY)
+
+  if (!isDragging && dx < DRAG_THRESHOLD && dy < DRAG_THRESHOLD) return
+
+  if (!isDragging) {
+    isDragging = true
+    window.removeEventListener('mousemove', detectDrag)
+    window.addEventListener('mousemove', onDrag)
+    window.addEventListener('mouseup', stopDrag)
+  }
+}
+
 const onDrag = (e) => {
   if (dragIdx === -1) return
+
   placedElements.value[dragIdx].x = startElX + (e.clientX - startMouseX)
   placedElements.value[dragIdx].y = startElY + (e.clientY - startMouseY)
 }
-const stopDrag = () => { dragIdx = -1; window.removeEventListener('mousemove', onDrag) }
+
+const cancelPrepare = () => {
+  window.removeEventListener('mousemove', detectDrag)
+  window.removeEventListener('mouseup', cancelPrepare)
+  dragIdx = -1
+}
+
+const stopDrag = () => {
+  window.removeEventListener('mousemove', onDrag)
+  window.removeEventListener('mouseup', stopDrag)
+  dragIdx = -1
+}
+
 
 let resizeIdx = -1, startRMouseX = 0, startWidth = 0
 const startResize = (e, index) => {
@@ -523,6 +568,7 @@ const fetchUserSignature = async () => {
        if (data.data.sign2) userSignature2Url.value = `${serverBase}/${data.data.sign2}`
        
        userName.value = data.data.name || ''
+       userFull_Name.value = data.data.full_name || ''
     }
   } catch(e) { console.error(e) }
 }

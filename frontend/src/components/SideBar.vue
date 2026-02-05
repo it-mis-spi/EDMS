@@ -105,23 +105,6 @@
           </template>
         </v-list-item>
 
-        <v-list-item
-          to="/documents/history"
-          title="History"
-          prepend-icon="mdi-history"
-        >
-          <template #append>
-            <v-chip
-              v-if="historyCount > 0"
-              size="x-small"
-              color="grey"
-              variant="flat"
-              class="font-weight-bold"
-            >
-              {{ historyCount }}
-            </v-chip>
-          </template>
-        </v-list-item>
 
         <v-divider class="my-2" />
         <v-list-item
@@ -150,7 +133,17 @@
           ></v-badge>
         </template>
       </v-list-item>
+
+      <v-list-item
+      to="/documents/history"
+      prepend-icon="mdi-history"
+      title="History Sign"
+    >
+
+    </v-list-item>
     </v-list>
+
+    
 
     <v-divider />
 

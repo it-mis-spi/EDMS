@@ -3,11 +3,12 @@
     <h2>{{ doc?.title }}</h2>
     <div>
       <v-chip
-        class="mb-2"
-        :color="canSign ? 'orange' : 'green'"
-        label
-      >
-        Status: {{ doc?.status }}
+          class="mb-2"
+          :color="statusColor"
+          label
+          variant="flat"
+        >
+          Status: {{ doc?.status }}
       </v-chip>
     </div>
 
@@ -91,6 +92,27 @@ onMounted(async () => {
   ])
 
   loading.value = false
+})
+import { computed } from 'vue'
+
+const statusColor = computed(() => {
+  const status = doc.value?.status?.toLowerCase()
+
+  switch (status) {
+    case 'draft':
+      return 'grey'
+    case 'rejected':
+      return 'error'
+    case 'signed':
+      return 'success'
+    case 'pending':
+      return 'warning'
+    case 'in_progress':
+    case 'inprogress':
+      return 'primary'
+    default:
+      return 'grey'
+  }
 })
 
 

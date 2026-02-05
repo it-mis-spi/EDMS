@@ -1,70 +1,81 @@
 <template>
-  <div class="d-flex flex-column align-center" style="min-height: 100vh">
-    
-    <div 
-      class="pa-10"
-      style="width: 420px;"
-    >
-      <v-img
-        class="mx-auto mb-5 "
-        width="50"
-        :src="logo"
-      />
+  <div class="login-wrapper">
 
-      <h2 class="text-center mb-6">Sign in to SPI EDMS</h2>
+    <v-card class="login-card" elevation="8" rounded="xl">
 
-      <!-- NIK -->
-      <v-text-field
-        class="pb-5"
-        v-model="form.nik"
-        label="NIK"
-        prepend-inner-icon="mdi-account-outline"
-        variant="outlined"
-        density="compact"
-        :error="!!errors.nik"
-        :error-messages="errors.nik"
-        color="blue"
-      />
+      <v-card-text class="pa-8">
 
-      <!-- PASSWORD -->
-      <v-text-field
-        class="pb-1"
-        v-model="form.password"
-        :type="show ? 'text' : 'password'"
-        label="Password"
-        prepend-inner-icon="mdi-lock-outline"
-        :append-inner-icon="show ? 'mdi-eye-off' : 'mdi-eye'"
-        @click:append-inner="show = !show"
-        variant="outlined"
-        density="compact"
-        :error="!!errors.password"
-        :error-messages="errors.password"
-        color="blue"
-      />
+        <v-img
+          class="mx-auto mb-6"
+          width="70"
+          :src="logo"
+        />
 
-      <!-- BUTTON -->
-      <v-btn
-        color="blue"
-        block
-        size="large"
-        :loading="loading"
-        @click="handleLogin"
-      >
-        Login
-      </v-btn>
+        <h2 class="text-center mb-8 font-weight-bold">
+          Sign in to SPI EDMS
+        </h2>
 
-      <v-alert
-        v-if="serverError"
-        type="error"
-        class="mt-4"
-        variant="tonal"
-      >
-        {{ serverError }}
-      </v-alert>
+        <!-- FORM -->
+        <v-form @submit.prevent="handleLogin">
 
-    </div>
+          <!-- NIK -->
+          <v-text-field
+            v-model="form.nik"
+            label="NIK"
+            prepend-inner-icon="mdi-account-outline"
+            variant="outlined"
+            density="comfortable"
+            autofocus
+            :error="!!errors.nik"
+            :error-messages="errors.nik"
+            class="mb-4"
+          />
+
+          <!-- PASSWORD -->
+          <v-text-field
+            v-model="form.password"
+            :type="show ? 'text' : 'password'"
+            label="Password"
+            prepend-inner-icon="mdi-lock-outline"
+            :append-inner-icon="show ? 'mdi-eye-off' : 'mdi-eye'"
+            @click:append-inner="show = !show"
+            variant="outlined"
+            density="comfortable"
+            :error="!!errors.password"
+            :error-messages="errors.password"
+            class="mb-6"
+          />
+
+          <!-- BUTTON -->
+          <v-btn
+            type="submit"
+            color="primary"
+            block
+            size="large"
+            :loading="loading"
+            class="mb-2"
+          >
+            Sign In
+          </v-btn>
+
+        </v-form>
+
+        <v-alert
+          v-if="serverError"
+          type="error"
+          variant="tonal"
+          class="mt-4"
+        >
+          {{ serverError }}
+        </v-alert>
+
+      </v-card-text>
+
+    </v-card>
+
   </div>
 </template>
+
 
 <script setup>
 import { ref, reactive } from 'vue'
@@ -149,3 +160,26 @@ const handleLogin = async () => {
 }
 
 </script>
+<style scoped>
+/* FULL BACKGROUND — tidak transparan */
+.login-wrapper {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  /* gunakan satu warna atau smooth gradient TANPA kontras tajam */
+  background: #f4f7fb;
+}
+
+/* CARD JANGAN TEMBUS */
+.login-card {
+  width: 420px;
+  background: #ffffff;
+  box-shadow:
+    0 10px 25px rgba(0,0,0,0.08),
+    0 2px 6px rgba(0,0,0,0.05);
+}
+
+
+</style>

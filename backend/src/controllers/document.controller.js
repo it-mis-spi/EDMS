@@ -550,86 +550,105 @@ export const downloadDocument = async (req, res) => {
   }
 }
 
-/* ===============================
- * History Documents (Signed / Rejected by User)
- * =============================== */
 export const historyDocuments = async (req, res) => {
   try {
     const userId = req.user.id
-    const { search, page = 1, limit = 10 } = req.query
-    const offset = (parseInt(page) - 1) * parseInt(limit)
+    const { search = '', page = 1, limit = 10 } = req.query
 
-    let values = [userId]
-    let paramCounter = 1
-    let whereClause = `WHERE ds.user_id = $${paramCounter}`
+    const pageNum = Number(page)
+    const limitNum = Number(limit)
+    const offset = (pageNum - 1) * limitNum
 
+    const values = [userId]
+    let param = 2
+
+    let searchClause = ''
     if (search) {
-      paramCounter++
       values.push(`%${search}%`)
-      whereClause += ` AND d.title ILIKE $${paramCounter}`
+      searchClause = `AND d.title ILIKE $${param}`
+      param++
     }
 
-    const queryData = `
-      SELECT 
-        d.id AS document_id,
-        d.title AS document_title,
-        d.status AS document_status,
-        d.created_at AS document_created_at,
-        u_creator.full_name AS document_created_by_name
-      FROM documents d
-      LEFT JOIN users u_creator ON u_creator.id = d.created_by
-      JOIN document_signatures ds ON ds.document_id = d.id
-      ${whereClause}
-      ORDER BY d.created_at DESC
-      LIMIT $${paramCounter + 1} OFFSET $${paramCounter + 2}
+    /* ===============================
+     * IMPORTANT:
+     * signed = approved OR signed
+     * =============================== */
+    const statusFilter = `
+      AND LOWER(ds.status) IN ('signed','approved','rejected')
     `
 
-    const queryValues = [...values, parseInt(limit), offset]
+    const dataQuery = `
+      SELECT
+        d.id,
+        d.title,
+        d.status AS status,
+        u_creator.full_name,
+        ds.status AS status,
+        ds.signed_at,
+        ds.created_at
+      FROM document_signers ds
+      JOIN documents d ON d.id = ds.document_id
+      LEFT JOIN users u_creator ON u_creator.id = d.created_by
+      WHERE ds.user_id = $1
+      ${statusFilter}
+      ${searchClause}
+      ORDER BY COALESCE(ds.signed_at, ds.created_at) DESC
+      LIMIT $${param} OFFSET $${param + 1}
+    `
 
-    const queryCount = `
-      SELECT COUNT(DISTINCT d.id) AS total
-      FROM documents d
-      JOIN document_signatures ds ON ds.document_id = d.id
-      ${whereClause}
+    const countQuery = `
+      SELECT COUNT(*) AS total
+      FROM document_signers ds
+      JOIN documents d ON d.id = ds.document_id
+      WHERE ds.user_id = $1
+      ${statusFilter}
+      ${searchClause}
     `
 
     const [dataResult, countResult] = await Promise.all([
-      db.query(queryData, queryValues),
-      db.query(queryCount, values)
+      db.query(dataQuery, [...values, limitNum, offset]),
+      db.query(countQuery, values)
     ])
 
-    const totalItems = parseInt(countResult.rows[0].total)
-    const totalPages = Math.ceil(totalItems / parseInt(limit))
+    /* ===============================
+     * MAP STATUS → FRONTEND CONSISTENT
+     * =============================== */
+    const normalizeStatus = (s) => {
+      if (!s) return null
+      s = s.toLowerCase()
+      if (s === 'approved') return 'signed'
+      return s
+    }
 
     const mappedData = dataResult.rows.map(row => ({
-      status: row.document_status,
-      created_at: row.document_created_at ? row.document_created_at.toISOString() : null,
-      user: {
-        id: userId,
-        name: row.document_created_by_name || '-'
-      },
       document: {
-        id: row.document_id,
-        title: row.document_title,
-        created_by: row.document_created_by_name || '-'
-      }
+        id: row.id,
+        title: row.title,
+        created_by: row.full_name || '-'
+      },
+      status: normalizeStatus(row.status),
+      created_at: row.signed_at || row.created_at
     }))
+
+    const totalItems = Number(countResult.rows[0].total)
+    const totalPages = Math.ceil(totalItems / limitNum)
 
     return res.json({
       success: true,
       data: mappedData,
       meta: {
-        page: parseInt(page),
-        limit: parseInt(limit),
+        page: pageNum,
+        limit: limitNum,
         total: totalItems,
         totalPages
       }
     })
+
   } catch (err) {
     console.error('HISTORY DOCUMENTS ERROR:', err)
     return res.status(500).json({
       success: false,
-      message: 'Failed to fetch history documents'
+      message: err.message
     })
   }
 }
