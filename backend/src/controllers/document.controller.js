@@ -5,6 +5,7 @@ import fs from 'fs/promises'
 import { existsSync } from 'fs'
 import db from '../config/db.js'
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
+import { sendNtfyNotification } from '../utils/ntfy.js' 
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -301,79 +302,92 @@ export const deleteDocument = async (req, res) => {
 /* ===============================
  * Send document (draft → pending)
  * =============================== */
+
+
 export const sendDocument = async (req, res) => {
+
   try {
     const { id } = req.params
     const { signers } = req.body
     const userId = req.user.id
 
     if (!Array.isArray(signers) || signers.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'Signer list required',
-      })
+      return res.status(400).json({ success: false, message: 'Signer list required' })
     }
 
-    await db.query('BEGIN')
+    await db.query('BEGIN') 
 
     /* ===============================
-     * VALIDASI DOCUMENT
+     * 1. VALIDASI DOCUMENT
      * =============================== */
     const docRes = await db.query(
-      `SELECT status, created_by FROM documents WHERE id = $1`,
+      `SELECT title, status, created_by FROM documents WHERE id = $1`, 
       [id]
     )
 
-    if (!docRes.rows.length) {
-      throw new Error('Document not found')
-    }
-
+    if (!docRes.rows.length) throw new Error('Document not found')
+    
     const doc = docRes.rows[0]
 
-    if (doc.created_by !== userId) {
-      throw new Error('Access denied')
-    }
-
-    if (doc.status !== 'draft') {
-      throw new Error('Only draft documents can be sent')
-    }
+    if (doc.created_by !== userId) throw new Error('Access denied')
+    if (doc.status !== 'draft') throw new Error('Only draft documents can be sent')
 
     /* ===============================
-     * INSERT SIGNERS
+     * 2. INSERT SIGNERS
      * =============================== */
     for (const signer of signers) {
       await db.query(
-        `
-        INSERT INTO document_signers
-          (document_id, user_id, sign_order)
-        VALUES
-          ($1, $2, $3)
-        `,
+        `INSERT INTO document_signers (document_id, user_id, sign_order) VALUES ($1, $2, $3)`,
         [id, signer.user_id, signer.order || 1]
       )
     }
 
     /* ===============================
-     * UPDATE DOCUMENT
+     * 3. UPDATE DOCUMENT STATUS
      * =============================== */
     await db.query(
-      `
-      UPDATE documents
-      SET status = 'pending',
-          sent_at = NOW()
-      WHERE id = $1
-      `,
+      `UPDATE documents SET status = 'pending', sent_at = NOW() WHERE id = $1`,
       [id]
     )
 
-    await db.query('COMMIT')
+    /* ===============================
+     * 4. KIRIM NOTIFIKASI SPESIFIK (PERBAIKAN)
+     * =============================== */
+    
+    // A. Cari urutan paling kecil (Antrian Pertama)
+    const minOrder = Math.min(...signers.map(s => s.order || 1))
+
+    // B. Ambil User ID siapa saja yang ada di urutan pertama
+    const firstSignerIds = signers
+        .filter(s => (s.order || 1) === minOrder)
+        .map(s => s.user_id)
+
+    if (firstSignerIds.length > 0) {
+      // C. Ambil NIK dari database berdasarkan User ID tersebut
+      // Kita gunakan ANY($1::int[]) untuk query banyak ID sekaligus
+      const userRes = await db.query(
+        `SELECT nik FROM users WHERE id = ANY($1::int[])`,
+        [firstSignerIds]
+      )
+
+      // D. Loop hasil query dan kirim notifikasi ke masing-masing NIK
+      for (const userRow of userRes.rows) {
+        if (userRow.nik) {
+           // Panggil helper dengan NIK spesifik dan Judul Dokumen
+           sendNtfyNotification(userRow.nik, doc.title)
+        }
+      }
+    }
+
+    await db.query('COMMIT') 
 
     res.json({
       success: true,
       message: 'Document sent to signers',
     })
+
   } catch (err) {
-    await db.query('ROLLBACK')
+    await db.query('ROLLBACK') 
     console.error('SEND DOCUMENT ERROR:', err.message)
 
     res.status(400).json({
@@ -381,7 +395,7 @@ export const sendDocument = async (req, res) => {
       message: err.message,
     })
   } finally {
-    client.release()
+    db.release() 
   }
 }
 
@@ -520,7 +534,7 @@ export const getDocumentCount = async (req, res) => {
 }
 
 
-export const downloadDocument = async (req, res) => {
+export const downloadDocument = async (req, res) => { 
   try {
     const { id } = req.params
 
