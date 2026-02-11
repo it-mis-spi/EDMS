@@ -17,7 +17,5 @@ pool.on('error', (err) => {
   process.exit(1)
 })
 
-export default {
-  query: (text, params) => pool.query(text, params),
-  pool,
-}
+export default pool
+

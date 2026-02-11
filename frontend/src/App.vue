@@ -13,6 +13,7 @@ import { useAuthStore } from '@/stores/auth.store'
 const auth = useAuthStore()
 
 onMounted(async () => {
+  if (!auth.initialized)
   await auth.init()
 })
 </script>

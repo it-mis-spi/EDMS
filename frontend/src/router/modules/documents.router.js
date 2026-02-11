@@ -13,6 +13,11 @@ export default {
       component: () => import('@/views/documents/DocumentPendingView.vue'),
     },
     {
+      path: 'draft',
+      name: 'documents-draft',
+      component: () => import('@/views/documents/DocumentDraftView.vue'),
+    },
+    {
       path: 'signed',
       name: 'documents-signed',
       component: () => import('@/views/documents/DocumentSignedView.vue'),

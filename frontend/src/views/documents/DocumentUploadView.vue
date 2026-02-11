@@ -1,5 +1,14 @@
 <template>
   <v-container>
+    <v-snackbar
+  v-model="snackbar.show"
+  :color="snackbar.color"
+  timeout="3500"
+  location="top right"
+>
+  {{ snackbar.text }}
+</v-snackbar>
+
     <div class="mb-4">
       <h2>Upload Document</h2>
       <div class="text-caption text-grey">
@@ -24,7 +33,7 @@
               type="info"
               variant="tonal"
               class="mb-4"
-              text="Upload satu file PDF utuh."
+              text="Upload file PDF."
             ></v-alert>
             <v-file-input
               v-model="singleFile"
@@ -41,7 +50,7 @@
               type="info"
               variant="tonal"
               class="mb-4"
-              text="Pilih beberapa file. Urutan di bawah menentukan urutan halaman di PDF akhir."
+              text="Select multiple files. The order below determines the order of the pages in the final PDF."
             ></v-alert>
             <v-text-field
               v-model="title"
@@ -113,6 +122,20 @@ import { PDFDocument } from 'pdf-lib' // Import Library
 
 const router = useRouter()
 const loading = ref(false)
+const snackbar = ref({
+  show: false,
+  text: '',
+  color: 'success'
+})
+
+const showSuccess = (msg) => {
+  snackbar.value = { show: true, text: msg, color: 'success' }
+}
+
+const showError = (msg) => {
+  snackbar.value = { show: true, text: msg, color: 'error' }
+}
+
 const tab = ref('single')
 const title = ref('')
 
@@ -161,35 +184,50 @@ const processUpload = async () => {
     let finalFile = null
 
     if (tab.value === 'single') {
-      // MODE 1: Ambil langsung file-nya
-      // Note: v-file-input di Vuetify 3 kadang return array atau single object
       finalFile = Array.isArray(singleFile.value) ? singleFile.value[0] : singleFile.value
     } 
     else {
-      // MODE 2: Merge PDF
       finalFile = await mergePdfs(filesList.value)
     }
 
     if (!finalFile) throw new Error("File processing failed")
 
-    // Kirim ke Backend
     const form = new FormData()
-    form.append('title', title.value)
+    form.append('title', title.value || finalFile.name)
     form.append('file', finalFile)
 
     await api.post('/documents', form, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
 
-    router.push({ name: 'documents-all' }) // Ganti 'documents' sesuai nama route list Anda
+    // 🔔 tampilkan sukses
+    showSuccess('Document uploaded successfully')
+
+    // reset form
+    singleFile.value = null
+    multipleFiles.value = []
+    filesList.value = []
+    title.value = ''
+
+    // pindah halaman setelah user sempat lihat notif
+    setTimeout(() => {
+      router.push({ name: 'documents-all' })
+    }, 900)
 
   } catch (err) {
     console.error('Upload error:', err)
-    alert('Failed to upload document: ' + err.message)
+
+    const message =
+      err?.response?.data?.message ||
+      err.message ||
+      'Upload failed'
+
+    showError(message)
   } finally {
     loading.value = false
   }
 }
+
 
 // --- FUNGSI MERGE PDF (FRONTEND SIDE) ---
 const mergePdfs = async (files) => {

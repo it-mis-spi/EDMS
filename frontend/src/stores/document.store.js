@@ -20,6 +20,13 @@ export const useDocumentStore = defineStore('document', {
       } catch (error) { console.error(error) }
     },
 
+    async fetchDraftCount() {
+      try {
+        const { data } = await api.get('documents/count?status=draft')
+        if (data.success) this.draftCount = data.count
+      } catch (error) { console.error(error) }
+    },
+
     async fetchPendingCount() {
       try {
         const { data } = await api.get('documents/count?status=pending')
@@ -53,11 +60,13 @@ export const useDocumentStore = defineStore('document', {
       this.historyCount = this.signedCount + this.rejectedCount
     },
 
+
     // Panggil semua sekaligus
     async refreshAllCounts() {
       await Promise.all([
         this.fetchNeedSignCount(),
         this.fetchPendingCount(),
+        this.fetchDraftCount(),
         this.fetchInProgressCount(),
         this.fetchSignedCount(),
         this.fetchRejectedCount()

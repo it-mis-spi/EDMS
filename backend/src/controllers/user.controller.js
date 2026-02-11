@@ -120,14 +120,10 @@ export const createUser = async (req, res) => {
   }
 }
 
-/* ===============================
- * PUT /users/:id
- * Update user
- * =============================== */
 export const updateUser = async (req, res) => {
   try {
     const { id } = req.params
-    const { password, name, divisi, role, is_active } = req.body
+    const { password, name, full_name, role_id, divisi_id, is_active } = req.body
 
     const fields = []
     const values = []
@@ -138,24 +134,50 @@ export const updateUser = async (req, res) => {
       fields.push(`password = $${idx++}`)
       values.push(hashed)
     }
-    if (name) { fields.push(`name = $${idx++}`); values.push(name) }
-    if (divisi !== undefined) { fields.push(`divisi = $${idx++}`); values.push(divisi) }
-    if (role !== undefined) { fields.push(`role = $${idx++}`); values.push(role) }
-    if (is_active !== undefined) { fields.push(`is_active = $${idx++}`); values.push(is_active) }
 
-    if (!fields.length) return res.status(400).json({ success: false, message: 'Nothing to update' })
+    if (name !== undefined) {
+      fields.push(`name = $${idx++}`)
+      values.push(name)
+    }
+
+    if (full_name !== undefined) {
+      fields.push(`full_name = $${idx++}`)
+      values.push(full_name)
+    }
+
+    if (role_id !== undefined) {
+      fields.push(`role_id = $${idx++}`)
+      values.push(role_id)
+    }
+
+    if (divisi_id !== undefined) {
+      fields.push(`divisi_id = $${idx++}`)
+      values.push(divisi_id)
+    }
+
+    if (is_active !== undefined) {
+      fields.push(`is_active = $${idx++}`)
+      values.push(is_active)
+    }
+
+    if (!fields.length)
+      return res.status(400).json({ success:false, message:'Nothing to update' })
 
     values.push(id)
 
     const { rows } = await db.query(
-      `UPDATE users SET ${fields.join(', ')} WHERE id = $${idx} RETURNING id, nik, name, divisi, role, is_active`,
+      `UPDATE users 
+       SET ${fields.join(', ')}, updated_at = NOW()
+       WHERE id = $${idx}
+       RETURNING id, nik, name, full_name, role_id, divisi_id, is_active`,
       values
     )
 
-    res.json({ success: true, data: rows[0] })
+    res.json({ success:true, data: rows[0] })
+
   } catch (err) {
     console.error('UPDATE USER ERROR:', err)
-    res.status(500).json({ success: false, message: 'Failed to update user' })
+    res.status(500).json({ success:false, message: err.message })
   }
 }
 
@@ -173,5 +195,58 @@ export const deleteUser = async (req, res) => {
   } catch (err) {
     console.error('DELETE USER ERROR:', err)
     res.status(500).json({ success: false, message: 'Failed to delete user' })
+  }
+}
+
+export const getDivisions = async (req, res) => {
+  try {
+    const result = await db.query('SELECT id, name FROM divisions ORDER BY name');
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to fetch divisions' });
+  }
+}
+
+// Get all roles
+export const getRoles = async (req, res) => {
+  try {
+    const result = await db.query('SELECT id, name FROM roles ORDER BY name');
+    res.json(result.rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Failed to fetch roles' });
+  }
+}
+
+/* ===============================
+ * PUT /users/:id/reset-password
+ * Reset password user -> spi123
+ * =============================== */
+export const resetPassword = async (req, res) => {
+  try {
+    const { id } = req.params
+
+    const user = await db.query(
+      'SELECT nik FROM users WHERE id=$1',
+      [id]
+    )
+
+    if (!user.rows.length)
+      return res.status(404).json({ message: 'User tidak ditemukan' })
+
+    const defaultPassword = 'spi123'
+    const hashed = await bcrypt.hash(defaultPassword, 10)
+
+    await db.query(
+      'UPDATE users SET password=$1 WHERE id=$2',
+      [hashed, id]
+    )
+
+    res.json({ message: 'Password berhasil direset' })
+
+  } catch (err) {
+    console.error('RESET PASSWORD ERROR:', err)
+    res.status(500).json({ message: 'Gagal reset password' })
   }
 }

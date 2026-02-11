@@ -52,6 +52,7 @@
                     </v-col>
                     <v-col cols="12">
                       <v-text-field
+                        readonly
                         v-model="formData.division"
                         label="Division"
                         variant="outlined"
@@ -131,6 +132,7 @@
               </v-window-item>
 
               <v-window-item value="security">
+                <div><br>
                 <v-form ref="passwordForm">
                   <v-text-field
                     v-model="passwords.new"
@@ -153,6 +155,7 @@
                     Change Password
                   </v-btn>
                 </v-form>
+                </div>
               </v-window-item>
 
             </v-window>
@@ -248,7 +251,7 @@ const onFileChange = (fileOrArray, type) => {
 const saveGeneral = async () => {
   loading.value = true
   try {
-    await api.put('/auth/profile', {
+    await api.put('/profile', {
       name: formData.value.name,
       full_name: formData.value.full_name,
       division: formData.value.division
@@ -283,7 +286,7 @@ const saveSignatures = async () => {
        payload.append('sign2', f)
     }
 
-    await api.put('/auth/profile/signatures', payload, {
+    await api.put('/profile/signatures', payload, {
       headers: { 'Content-Type': 'multipart/form-data' }
     })
 
@@ -309,7 +312,7 @@ const savePassword = async () => {
 
   loading.value = true
   try {
-    await api.put('/auth/profile/password', {
+    await api.put('/profile/password', {
       password: passwords.value.new
     })
     showMsg('Password changed successfully!')

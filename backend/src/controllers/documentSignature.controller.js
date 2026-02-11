@@ -229,6 +229,37 @@ export const signDocument = async (req, res) => {
 
     await db.query(`UPDATE documents SET status = $1 WHERE id = $2`, [newStatus, id])
 
+    // Kirim notifikasi ke signer berikutnya, jika dokumen belum selesai
+      if (!isCompleted && newStatus !== 'rejected') {
+        // Ambil signer berikut yang masih pending
+        const nextSigners = await db.query(
+          `SELECT u.id AS user_id, u.nik FROM document_signers ds
+          JOIN users u ON u.id = ds.user_id
+          WHERE ds.document_id = $1 AND ds.status = 'pending'`,
+          [id]
+        )
+
+        for (const signer of nextSigners.rows) {
+          const targetNik = signer.nik
+          const documentTitle = document.title || 'Unknown Document'
+          sendNtfyNotification(targetNik, documentTitle)
+        }
+      }
+
+      // Jika dokumen rejected, bisa kirim notifikasi ke creator / admin
+      if (newStatus === 'rejected') {
+        const creatorRes = await db.query(
+          `SELECT u.nik FROM documents d
+          JOIN users u ON u.id = d.created_by
+          WHERE d.id = $1`,
+          [id]
+        )
+        if (creatorRes.rows.length) {
+          sendNtfyNotification(creatorRes.rows[0].nik, document.title)
+        }
+      }   
+
+
     return res.json({
       success: true,
       message: 'Document signed successfully',

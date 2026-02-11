@@ -1,5 +1,3 @@
-// src/utils/ntfy.js
-
 export const sendNtfyNotification = async (targetNik, documentTitle) => {
   // Topic dinamis berdasarkan NIK
   const topic = `notifikasi_EDMS_${targetNik}` 
@@ -13,7 +11,7 @@ export const sendNtfyNotification = async (targetNik, documentTitle) => {
       headers: {
         'Title': 'EDMS - Need Sign',
         'Priority': 'high',
-        'Tags': 'page_facing_up,warning',
+        'Tags': 'warning',
       }
     }).then(res => {
        if(res.ok) console.log(`Notifikasi dikirim ke: ${topic}`)

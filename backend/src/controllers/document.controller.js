@@ -666,3 +666,34 @@ export const historyDocuments = async (req, res) => {
     })
   }
 }
+
+export const getDraftDocuments = async (req, res) => {
+  try {
+    const userId = req.user.id
+
+    const result = await db.query(`
+      SELECT
+        d.id,
+        d.title,
+        d.status,
+        d.created_at,
+        u.full_name AS created_by
+      FROM documents d
+      LEFT JOIN users u ON u.id = d.created_by
+      WHERE d.created_by = $1
+        AND d.status = 'draft'
+      ORDER BY d.created_at DESC
+    `, [userId])
+
+    res.json({
+      success: true,
+      data: result.rows
+    })
+
+  } catch (err) {
+    console.error('GET DRAFT DOCUMENTS ERROR:', err)
+    res.status(500).json({
+      message: 'Failed to fetch draft documents'
+    })
+  }
+}

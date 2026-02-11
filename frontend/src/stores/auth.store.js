@@ -47,7 +47,10 @@ export const useAuthStore = defineStore('auth', {
       this.user = data.data.user
 
       localStorage.setItem(TOKEN_KEY, this.token)
+
+      await this.init()
     },
+  
 
     /**
      * Logout user

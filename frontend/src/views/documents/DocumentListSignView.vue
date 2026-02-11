@@ -94,12 +94,19 @@ const fetchDocs = async () => {
   }
 }
 
+// Filter + urutkan berdasarkan waktu paling lama di posisi awal
 const filteredDocs = computed(() => {
-  if (!search.value) return docs.value
+  // Filter berdasarkan search
+  let result = search.value
+    ? docs.value.filter(doc =>
+        doc.title.toLowerCase().includes(search.value.toLowerCase())
+      )
+    : [...docs.value] // buat copy agar tidak mengubah array asli
 
-  return docs.value.filter(doc =>
-    doc.title.toLowerCase().includes(search.value.toLowerCase())
-  )
+  // Sort berdasarkan created_at ascending (paling lama di awal)
+  result.sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+
+  return result
 })
 
 const goSign = (id) => {
@@ -109,12 +116,21 @@ const goSign = (id) => {
   })
 }
 
-const formatDate = (date) =>
-  new Date(date).toLocaleDateString('id-ID', {
+const formatDate = (value) => {
+  if (!value) return '-'
+
+  const date = new Date(value)
+  if (isNaN(date)) return '-'
+
+  return date.toLocaleString('id-ID', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
   })
+}
 
 onMounted(fetchDocs)
 </script>
@@ -130,4 +146,3 @@ onMounted(fetchDocs)
   background-color: rgba(0, 0, 0, 0.05);
 }
 </style>
-

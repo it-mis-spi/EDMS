@@ -18,24 +18,27 @@
     </v-app-bar-title>
 
     <v-spacer />
-          <v-menu location="bottom end">
-            <template #activator="{ props }">
-              <v-btn icon v-bind="props">
-                <v-icon>mdi-cog</v-icon>
-              </v-btn>
-            </template>
 
-            <v-list density="compact">
-              <v-list-item
-                v-for="menu in settingsMenus"
-                :key="menu.path"
-                :title="menu.title"
-                :prepend-icon="menu.icon"
-                @click="goTo(menu.path)"
-              />
-            </v-list>
-          </v-menu>
-      <!-- USER MENU -->
+    <!-- ADMIN SETTINGS MENU -->
+    <v-menu v-if="isAdmin" location="bottom end">
+      <template #activator="{ props }">
+        <v-btn icon v-bind="props">
+          <v-icon>mdi-cog</v-icon>
+        </v-btn>
+      </template>
+
+      <v-list density="compact">
+        <v-list-item
+          v-for="menu in settingsMenus"
+          :key="menu.path"
+          :title="menu.title"
+          :prepend-icon="menu.icon"
+          @click="goTo(menu.path)"
+        />
+      </v-list>
+    </v-menu>
+
+    <!-- USER MENU -->
     <v-menu offset-y>
       <template #activator="{ props }">
         <v-btn v-bind="props" variant="text">
@@ -48,6 +51,13 @@
       </template>
 
       <v-list density="compact">
+        <!-- Profil ditambahkan di atas Logout -->
+        <v-list-item
+          prepend-icon="mdi-account-circle-outline"
+          title="Profile"
+          @click="goTo('/profile')"
+        />
+
         <v-list-item
           prepend-icon="mdi-logout"
           title="Logout"
@@ -69,9 +79,11 @@ const ui = useUiStore()
 const router = useRouter()
 
 const userName = computed(() => auth.user?.name || 'User')
+const isAdmin = computed(() => auth.user?.role === 'Administrator')
+
 const goTo = (path) => {
-  router.push(path);
-};
+  router.push(path)
+}
 
 const settingsMenus = [
   {
@@ -92,8 +104,7 @@ const settingsMenus = [
     path: "/divisions",
     roles: ["admin"],
   },
-];
-
+]
 
 const logout = () => {
   auth.logout()

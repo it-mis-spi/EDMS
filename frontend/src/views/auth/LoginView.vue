@@ -1,24 +1,45 @@
 <template>
   <div class="login-wrapper">
 
-    <v-card class="login-card" elevation="8" rounded="xl">
+    <!-- SNACKBAR MODERN -->
+    <v-snackbar
+      v-model="alert.show"
+      :color="alert.color"
+      location="top"
+      elevation="24"
+      rounded="xl"
+      timeout="2500"
+    >
+      <div class="d-flex align-center ga-3">
+        <v-icon size="22">{{ alert.icon }}</v-icon>
+        <span class="font-weight-medium">{{ alert.message }}</span>
+      </div>
 
+      <template #actions>
+        <v-btn icon="mdi-close" variant="text" @click="alert.show=false"/>
+      </template>
+    </v-snackbar>
+
+
+    <v-card
+      class="login-card"
+      elevation="10"
+      rounded="xl"
+      :class="{ shake: shake }"
+    >
       <v-card-text class="pa-8">
 
-        <v-img
-          class="mx-auto mb-6"
-          width="70"
-          :src="logo"
-        />
+        <v-img class="mx-auto mb-6" width="72" :src="logo" />
 
-        <h2 class="text-center mb-8 font-weight-bold">
-          Sign in to SPI EDMS
+        <h2 class="text-center mb-2 font-weight-bold">
+          SPI EDMS
         </h2>
+        <div class="text-center text-medium-emphasis mb-8">
+          Sign in to continue
+        </div>
 
-        <!-- FORM -->
         <v-form @submit.prevent="handleLogin">
 
-          <!-- NIK -->
           <v-text-field
             v-model="form.nik"
             label="NIK"
@@ -26,12 +47,10 @@
             variant="outlined"
             density="comfortable"
             autofocus
-            :error="!!errors.nik"
             :error-messages="errors.nik"
             class="mb-4"
           />
 
-          <!-- PASSWORD -->
           <v-text-field
             v-model="form.password"
             :type="show ? 'text' : 'password'"
@@ -41,41 +60,38 @@
             @click:append-inner="show = !show"
             variant="outlined"
             density="comfortable"
-            :error="!!errors.password"
             :error-messages="errors.password"
-            class="mb-6"
+            class="mb-2"
           />
 
-          <!-- BUTTON -->
           <v-btn
             type="submit"
             color="primary"
             block
             size="large"
             :loading="loading"
-            class="mb-2"
+            :disabled="loading"
+            class="mt-4"
           >
-            Sign In
+            <template v-if="!loading">Sign In</template>
+            <template v-else>Signing in...</template>
           </v-btn>
 
         </v-form>
 
-        <v-alert
-          v-if="serverError"
-          type="error"
-          variant="tonal"
-          class="mt-4"
-        >
-          {{ serverError }}
-        </v-alert>
+        <!-- PROGRESS BAR SAAT SUCCESS -->
+        <v-progress-linear
+          v-if="redirecting"
+          indeterminate
+          color="success"
+          class="mt-6"
+        />
 
       </v-card-text>
-
     </v-card>
 
   </div>
 </template>
-
 
 <script setup>
 import { ref, reactive } from 'vue'
@@ -83,101 +99,139 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth.store'
 import logo from '@/assets/logo.png'
 
-// router & store
 const router = useRouter()
 const authStore = useAuthStore()
 
-// state
 const loading = ref(false)
 const show = ref(false)
-const serverError = ref('')
+const shake = ref(false)
+const redirecting = ref(false)
 
-// form
-const form = reactive({
-  nik: '',
-  password: '',
+const alert = reactive({
+  show: false,
+  color: 'error',
+  icon: 'mdi-alert-circle',
+  message: '',
 })
 
-// validation errors
-const errors = reactive({
-  nik: '',
-  password: '',
-})
+const form = reactive({ nik: '', password: '' })
+const errors = reactive({ nik: '', password: '' })
 
-// reset errors
-const resetErrors = () => {
+const notify = (type, message) => {
+  const map = {
+    success: { color: 'success', icon: 'mdi-check-circle' },
+    warning: { color: 'warning', icon: 'mdi-alert' },
+    error: { color: 'error', icon: 'mdi-close-circle' },
+  }
+
+  Object.assign(alert, map[type], { message, show: true })
+}
+
+const validate = () => {
   errors.nik = ''
   errors.password = ''
-  serverError.value = ''
+
+  let ok = true
+  if (!form.nik) { errors.nik = 'NIK wajib diisi'; ok = false }
+  if (!form.password) { errors.password = 'Password wajib diisi'; ok = false }
+
+  if (!ok) notify('warning', 'Lengkapi data login')
+  return ok
 }
 
-// simple validation
-const validate = () => {
-  let valid = true
-  resetErrors()
-
-  if (!form.nik) {
-    errors.nik = 'NIK wajib diisi'
-    valid = false
-  }
-
-  if (!form.password) {
-    errors.password = 'Password wajib diisi'
-    valid = false
-  }
-
-  return valid
+const triggerShake = () => {
+  shake.value = true
+  setTimeout(() => (shake.value = false), 400)
 }
 
-// submit
 const handleLogin = async () => {
-  if (!validate()) {
-    console.log('Validation failed')
-    return
-  }
+  if (!validate()) return
 
   loading.value = true
-  serverError.value = ''  // reset error
 
   try {
-    console.log('Calling authStore.login...')
-    const res = await authStore.login({
-      nik: form.nik,
-      password: form.password,
-    })
-    console.log('Login response:', res)
+    const res = await authStore.login(form)
 
-    router.replace({ name: 'documents-all' })
+    notify('success', res?.message || 'Login berhasil')
+    redirecting.value = true
+
+    setTimeout(() => {
+      router.replace({ name: 'documents-all' })
+    }, 900)
+
   } catch (err) {
-    console.error('Login error:', err)
-    serverError.value =
-      err?.response?.data?.message ||
-      err?.message ||
-      'Login gagal. Periksa NIK atau password.'
-  } finally {
+    triggerShake()
+
+    /**
+     * Universal error extractor
+     * menangani axios, store throw, interceptor, network
+     */
+    let data = null
+
+    if (err?.response?.data) data = err.response.data
+    else if (err?.data) data = err.data
+    else if (err?.message === 'Network Error')
+      data = { code: 'NETWORK_ERROR', message: 'Tidak dapat terhubung ke server' }
+    else if (typeof err === 'object') data = err
+
+    if (!data) {
+      notify('error', 'Server tidak merespon')
+      return
+    }
+
+    switch (data.code) {
+      case 'INVALID_CREDENTIAL':
+        notify('error', 'NIK atau password salah')
+        break
+
+      case 'EMPTY_FIELD':
+        notify('warning', data.message || 'Data belum lengkap')
+        break
+
+      case 'NETWORK_ERROR':
+        notify('error', 'Tidak dapat terhubung ke server')
+        break
+
+      default:
+        notify('error', data.message || 'Login gagal')
+    }
+  }
+  finally {
     loading.value = false
   }
 }
-
+ setTimeout(() => {
+   loading.value = false
+ }, 900)
 </script>
+
 <style scoped>
-/* FULL BACKGROUND — tidak transparan */
 .login-wrapper {
   min-height: 100vh;
   display: flex;
   justify-content: center;
   align-items: center;
-
-  /* gunakan satu warna atau smooth gradient TANPA kontras tajam */
-  background: #f4f7fb;
+  background:
+    radial-gradient(circle at 30% 20%, #eef4ff, transparent 40%),
+    radial-gradient(circle at 70% 80%, #e8f0ff, transparent 40%),
+    #f6f8fc;
 }
 
-/* CARD JANGAN TEMBUS */
 .login-card {
   width: 420px;
-  background: #ffffff;
-  box-shadow:
-    0 10px 25px rgba(0,0,0,0.08),
-    0 2px 6px rgba(0,0,0,0.05);
+  backdrop-filter: blur(6px);
+}
+
+/* SHAKE ANIMATION */
+@keyframes shake {
+  0% { transform: translateX(0) }
+  25% { transform: translateX(-6px) }
+  50% { transform: translateX(6px) }
+  75% { transform: translateX(-4px) }
+  100% { transform: translateX(0) }
+}
+
+.shake {
+  animation: shake 0.35s ease;
 }
 </style>
