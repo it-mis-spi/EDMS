@@ -327,7 +327,7 @@ export const signBulkDocument = async (req, res) => {
 
     // Ambil Data User (Nama & Tanda Tangan)
     const userRes = await db.query(
-      `SELECT full_name, sign, sign2 FROM users WHERE id = $1 LIMIT 1`,
+      `SELECT full_name, sign, sign2, stamp FROM users WHERE id = $1 LIMIT 1`,
       [userId]
     )
 
@@ -335,7 +335,7 @@ export const signBulkDocument = async (req, res) => {
       return res.status(400).json({ success: false, message: 'User not found' })
     }
 
-    const { full_name: userFull_Name, sign, sign2 } = userRes.rows[0]
+    const { full_name: userFull_Name, sign, sign2, stamp } = userRes.rows[0]
 
     // 2. Persiapan PDF & Font
     const pdfPath = path.resolve(document.file_path)
@@ -362,9 +362,10 @@ export const signBulkDocument = async (req, res) => {
       const bytes2 = await fs.readFile(path.join(process.cwd(), sign2))
       signImage2 = sign2.endsWith('.png') ? await pdfDoc.embedPng(bytes2) : await pdfDoc.embedJpg(bytes2)
     }
+    
 
     // 3. Proses Looping Elements
-    const ALLOWED_TYPES = ['signature', 'signature2', 'name', 'text', 'date', 'reject_stamp']
+    const ALLOWED_TYPES = ['signature', 'signature2','stamp', 'name', 'text', 'date', 'reject_stamp']
     const dbLogs = []
 
     for (const el of elements) {
@@ -395,6 +396,16 @@ export const signBulkDocument = async (req, res) => {
 
         pdfPage.drawImage(signImage2, { x, y, width: sigWidth, height: sigHeight })
         dbLogs.push({ type: 'signature2', page: el.page, x, y })
+      }
+      // === C. STAMP ===
+      else if (el.type === 'stamp' && stamp) {
+        const stampBytes = await fs.readFile(path.join(process.cwd(), stamp))
+        const stampImage = stamp.endsWith('.png') ? await pdfDoc.embedPng(stampBytes) : await pdfDoc.embedJpg(stampBytes)
+        const stampWidth = el.widthRatio * width
+        const stampHeight = (stampImage.height / stampImage.width) * stampWidth
+        const y = height - (el.yRatio * height) - stampHeight
+        pdfPage.drawImage(stampImage, { x, y, width: stampWidth, height: stampHeight })
+        dbLogs.push({ type: 'stamp', page: el.page, x, y })
       }
 
 // === C. REJECT STAMP ===

@@ -1,40 +1,39 @@
 <template>
   <v-container>
+
+    <!-- SNACKBAR -->
     <v-snackbar
-  v-model="snackbar.show"
-  :color="snackbar.color"
-  timeout="3500"
-  location="top right"
->
-  {{ snackbar.text }}
-</v-snackbar>
+      v-model="snackbar.show"
+      :color="snackbar.color"
+      timeout="3500"
+      location="top right"
+    >
+      {{ snackbar.text }}
+    </v-snackbar>
 
     <div class="mb-4">
       <h2>Upload Document</h2>
       <div class="text-caption text-grey">
-        Upload single file or merge multiple files into one PDF
+        Upload single file, merge multiple files into one PDF, or upload many files at once
       </div>
     </div>
 
     <v-card class="mx-auto" max-width="800">
-      <v-tabs
-        v-model="tab"
-        color="primary"
-        align-tabs="center"
-      >
+
+      <!-- TABS -->
+      <v-tabs v-model="tab" color="primary" align-tabs="center">
         <v-tab value="single">Single File</v-tab>
         <v-tab value="merge">Merge Multiple Files</v-tab>
+        <v-tab value="multiple">Multiple Upload</v-tab>
       </v-tabs>
 
       <v-card-text class="mt-4">
         <v-window v-model="tab">
+
+          <!-- SINGLE -->
           <v-window-item value="single">
-            <v-alert
-              type="info"
-              variant="tonal"
-              class="mb-4"
-              text="Upload file PDF."
-            ></v-alert>
+            <v-alert type="info" variant="tonal" class="mb-4" text="Upload file PDF." />
+
             <v-file-input
               v-model="singleFile"
               label="Select PDF Document"
@@ -42,16 +41,18 @@
               variant="outlined"
               prepend-inner-icon="mdi-file-pdf-box"
               show-size
-            ></v-file-input>
+            />
           </v-window-item>
 
+          <!-- MERGE -->
           <v-window-item value="merge">
             <v-alert
               type="info"
               variant="tonal"
               class="mb-4"
-              text="Select multiple files. The order below determines the order of the pages in the final PDF."
-            ></v-alert>
+              text="Select multiple files. The order determines the page order in final PDF."
+            />
+
             <v-text-field
               v-model="title"
               label="Document Title"
@@ -59,7 +60,8 @@
               prepend-inner-icon="mdi-format-title"
               class="mb-4"
               :rules="[v => !!v || 'Title is required']"
-            ></v-text-field>
+            />
+
             <v-file-input
               v-model="multipleFiles"
               label="Select Multiple PDFs"
@@ -70,23 +72,54 @@
               chips
               show-size
               @update:modelValue="handleFilesSelected"
-            ></v-file-input>
+            />
 
             <v-list v-if="filesList.length > 0" border rounded class="mb-4">
               <v-list-subheader>Files to Merge (Top to Bottom)</v-list-subheader>
-              <v-list-item
-                v-for="(file, index) in filesList"
-                :key="index"
-              >
+
+              <v-list-item v-for="(file, index) in filesList" :key="index">
                 <template #prepend>
                   <v-chip size="small" color="primary" class="mr-2">{{ index + 1 }}</v-chip>
                 </template>
+
                 <v-list-item-title>{{ file.name }}</v-list-item-title>
-                <v-list-item-subtitle>{{ (file.size / 1024).toFixed(2) }} KB</v-list-item-subtitle>
-                
+                <v-list-item-subtitle>
+                  {{ (file.size / 1024).toFixed(2) }} KB
+                </v-list-item-subtitle>
+
                 <template #append>
-                  <v-btn icon="mdi-close" size="small" variant="text" color="error" @click="removeFile(index)"></v-btn>
+                  <v-btn icon="mdi-close" size="small" variant="text" color="error" @click="removeFile(index)" />
                 </template>
+              </v-list-item>
+            </v-list>
+          </v-window-item>
+
+          <!-- MULTIPLE UPLOAD -->
+          <v-window-item value="multiple">
+            <v-alert
+              type="info"
+              variant="tonal"
+              class="mb-4"
+              text="Upload multiple files separately (no merge)."
+            />
+
+            <v-file-input
+              v-model="bulkFiles"
+              label="Select Many PDFs"
+              accept="application/pdf"
+              variant="outlined"
+              prepend-inner-icon="mdi-upload-multiple"
+              multiple
+              chips
+              show-size
+            />
+
+            <v-list v-if="bulkFiles.length" border rounded class="mt-4">
+              <v-list-item v-for="(file,i) in bulkFiles" :key="i">
+                <v-list-item-title>{{ file.name }}</v-list-item-title>
+                <v-list-item-subtitle>
+                  {{ (file.size/1024).toFixed(2) }} KB
+                </v-list-item-subtitle>
               </v-list-item>
             </v-list>
           </v-window-item>
@@ -94,12 +127,16 @@
         </v-window>
       </v-card-text>
 
-      <v-divider></v-divider>
+      <v-divider />
 
       <v-card-actions class="pa-4">
-        <v-spacer></v-spacer>
-        <v-btn variant="text" @click="router.back()">Cancel</v-btn>
-        
+        <v-spacer />
+
+        <!-- Cancel langsung ke Draft -->
+        <v-btn variant="text" @click="goToDraft">
+          Cancel
+        </v-btn>
+
         <v-btn
           color="primary"
           variant="elevated"
@@ -110,158 +147,133 @@
           {{ tab === 'merge' ? 'Merge & Upload' : 'Upload' }}
         </v-btn>
       </v-card-actions>
+
     </v-card>
   </v-container>
 </template>
 
 <script setup>
 import { ref, computed } from 'vue'
-import api from '@/services/api'
 import { useRouter } from 'vue-router'
-import { PDFDocument } from 'pdf-lib' // Import Library
+import api from '@/services/api'
+import { PDFDocument } from 'pdf-lib'
 
 const router = useRouter()
 const loading = ref(false)
-const snackbar = ref({
-  show: false,
-  text: '',
-  color: 'success'
-})
 
-const showSuccess = (msg) => {
-  snackbar.value = { show: true, text: msg, color: 'success' }
-}
-
-const showError = (msg) => {
-  snackbar.value = { show: true, text: msg, color: 'error' }
-}
+const snackbar = ref({ show: false, text: '', color: 'success' })
+const showSuccess = msg => snackbar.value = { show: true, text: msg, color: 'success' }
+const showError = msg => snackbar.value = { show: true, text: msg, color: 'error' }
 
 const tab = ref('single')
 const title = ref('')
 
-// State untuk Single
+/* STATES */
 const singleFile = ref(null)
+const multipleFiles = ref([])
+const filesList = ref([])
+const bulkFiles = ref([])
 
-// State untuk Multiple
-const multipleFiles = ref([]) // Raw input dari v-file-input
-const filesList = ref([])     // Array file yang bisa dimanipulasi (hapus/urutkan)
-
-// Logic: Saat user memilih file di mode multiple
-const handleFilesSelected = (files) => {
-  if (files && files.length > 0) {
-    // Tambahkan file baru ke list yang sudah ada (spread operator)
+/* HANDLE MERGE FILES */
+const handleFilesSelected = files => {
+  if (files?.length) {
     filesList.value = [...filesList.value, ...files]
-    // Reset input agar bisa nambah lagi kalau mau
-    multipleFiles.value = [] 
+    multipleFiles.value = []
   }
 }
 
-const removeFile = (index) => {
-  filesList.value.splice(index, 1)
-}
+const removeFile = index => filesList.value.splice(index, 1)
 
-// Validasi Tombol Upload
+/* VALIDASI */
 const canUpload = computed(() => {
-  // SINGLE → tidak perlu title
-  if (tab.value === 'single') {
-    return !!singleFile.value
-  }
-
-  // MERGE → wajib title + minimal 1 file
-  if (tab.value === 'merge') {
-    return !!title.value && filesList.value.length > 0
-  }
-
+  if (tab.value === 'single') return !!singleFile.value
+  if (tab.value === 'merge') return !!title.value && filesList.value.length > 0
+  if (tab.value === 'multiple') return bulkFiles.value.length > 0
   return false
 })
 
+/* HELPER UPLOAD */
+const uploadSingle = (file, titleName) => {
+  const form = new FormData()
+  form.append('title', titleName)
+  form.append('file', file)
+  return api.post('/documents', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+}
 
-// --- LOGIC UTAMA ---
+/* MAIN PROCESS */
 const processUpload = async () => {
   loading.value = true
-  
   try {
-    let finalFile = null
-
+    // SINGLE
     if (tab.value === 'single') {
-      finalFile = Array.isArray(singleFile.value) ? singleFile.value[0] : singleFile.value
-    } 
-    else {
-      finalFile = await mergePdfs(filesList.value)
+      const file = Array.isArray(singleFile.value) ? singleFile.value[0] : singleFile.value
+      await uploadSingle(file, file.name)
+      showSuccess('Document uploaded successfully')
     }
 
-    if (!finalFile) throw new Error("File processing failed")
+    // MERGE
+    else if (tab.value === 'merge') {
+      const merged = await mergePdfs(filesList.value)
+      if (!merged) throw new Error('Merge failed')
+      await uploadSingle(merged, title.value)
+      showSuccess('Merged document uploaded successfully')
+    }
 
-    const form = new FormData()
-    form.append('title', title.value || finalFile.name)
-    form.append('file', finalFile)
+    // MULTIPLE
+    else if (tab.value === 'multiple') {
+      let success = 0, failed = 0
+      for (const file of bulkFiles.value) {
+        try { await uploadSingle(file, file.name); success++ }
+        catch { failed++ }
+      }
+      failed === 0
+        ? showSuccess(`${success} files uploaded successfully`)
+        : showError(`${success} success, ${failed} failed`)
+    }
 
-    await api.post('/documents', form, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    })
-
-    // 🔔 tampilkan sukses
-    showSuccess('Document uploaded successfully')
-
-    // reset form
+    // RESET FORM
     singleFile.value = null
     multipleFiles.value = []
     filesList.value = []
+    bulkFiles.value = []
     title.value = ''
 
-    // pindah halaman setelah user sempat lihat notif
-    setTimeout(() => {
-      router.push({ name: 'documents-all' })
-    }, 900)
+    // Langsung ke halaman Draft setelah sukses
+    setTimeout(() => goToDraft(), 1200)
 
   } catch (err) {
-    console.error('Upload error:', err)
-
-    const message =
-      err?.response?.data?.message ||
-      err.message ||
-      'Upload failed'
-
-    showError(message)
+    showError(err?.response?.data?.message || err.message || 'Upload failed')
   } finally {
     loading.value = false
   }
 }
 
-
-// --- FUNGSI MERGE PDF (FRONTEND SIDE) ---
+/* MERGE PDF */
 const mergePdfs = async (files) => {
   try {
-    // 1. Buat Dokumen Kosong Baru
     const mergedPdf = await PDFDocument.create()
 
-    // 2. Loop setiap file yang dipilih
     for (const file of files) {
-      // Baca file sebagai ArrayBuffer
       const arrayBuffer = await file.arrayBuffer()
-      
-      // Load PDF tersebut
       const pdf = await PDFDocument.load(arrayBuffer)
-      
-      // Copy seluruh halaman dari PDF sumber ke PDF baru
-      const copiedPages = await mergedPdf.copyPages(pdf, pdf.getPageIndices())
-      
-      // Tempel halaman ke PDF baru
-      copiedPages.forEach((page) => mergedPdf.addPage(page))
+      const pages = await mergedPdf.copyPages(pdf, pdf.getPageIndices())
+      pages.forEach(p => mergedPdf.addPage(p))
     }
 
-    // 3. Simpan PDF baru sebagai Bytes
-    const mergedPdfBytes = await mergedPdf.save()
+    const bytes = await mergedPdf.save()
+    return new File([bytes], `${title.value.replace(/\s+/g, '_')}_merged.pdf`, { type: 'application/pdf' })
 
-    // 4. Convert Bytes kembali menjadi File Object agar bisa diupload via FormData
-    const mergedFileName = `${title.value.replace(/\s+/g, '_')}_merged.pdf`
-    
-    return new File([mergedPdfBytes], mergedFileName, { type: 'application/pdf' })
-
-  } catch (error) {
-    console.error("Error merging PDFs:", error)
-    alert("Gagal menggabungkan PDF. Pastikan semua file adalah PDF valid/tidak terenkripsi.")
+  } catch (e) {
+    showError('Gagal menggabungkan PDF. Pastikan file valid / tidak terenkripsi.')
     return null
   }
+}
+
+/* NAVIGASI KE DRAFT */
+const goToDraft = () => {
+  router.push('/documents/draft') // ← GANTI SESUAI ROUTE HALAMAN DRAFT KAMU
+  // Contoh alternatif:
+  // router.push({ name: 'DocumentDraftView' })
+  // router.push('/documents/draft')
 }
 </script>

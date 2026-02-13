@@ -93,8 +93,31 @@ export const updateSignatures = async (req, res) => {
 }
 
 /* =========================================
+* 4. UPDATE STAMP (File)
+* ========================================= */
+export const updateStamp = async (req, res) => {
+  try {
+    const userId = req.user.id
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'No stamp file uploaded' })
+    }
+
+    const stampPath = req.file.path.replace(/\\/g, '/') 
+    await db.query(
+      `UPDATE users SET stamp = $1 WHERE id = $2`,
+      [stampPath, userId]
+    )
+    return res.json({ success: true, message: 'Stamp updated successfully' })
+
+  } catch (err) {
+    console.error('UPDATE STAMP ERROR:', err)
+    return res.status(500).json({ success: false, message: 'Failed to update stamp' })
+  }
+}
+
+/* =========================================
  * 4. UPDATE PASSWORD
- * ========================================= */
+ * =========================================*/
 export const updatePassword = async (req, res) => {
   try {
     const userId = req.user.id

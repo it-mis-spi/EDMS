@@ -82,6 +82,7 @@ export const getMe = async (req, res) => {
         u.full_name,
         u.sign,
         u.sign2,
+        u.stamp,
         u.created_at,
         d.name AS division,  -- Mengambil kolom 'name' dari tabel divisi, kita alias sebagai 'division'
         r.name AS role       -- Mengambil kolom 'name' dari tabel roles (jika ada)

@@ -16,6 +16,8 @@ import divisionRoutes from './modules/division.router.js'
 import roleRoutes from './modules/roles.router.js'
 import profileRoutes from './modules/profile.router.js'
 
+import schemasRoute from './modules/schemas.router.js'   // ← baru
+
 const routes = [
   /* ===============================
    * 1. AUTH ROUTES (Login, etc)
@@ -44,6 +46,7 @@ const routes = [
       divisionRoutes,
       roleRoutes,
       profileRoutes,
+      schemasRoute,   // ← baru
     ],
   },
 
@@ -55,6 +58,7 @@ const routes = [
     redirect: '/dashboard',
   },
 ]
+
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),

@@ -67,6 +67,23 @@
           </template>
         </v-tooltip>
 
+        <v-tooltip location="right" text="Stamp">
+          <template #activator="{ props }">
+            <v-btn
+              v-bind="props"
+              :color="activeTool === 'stamp' ? 'orange' : 'blue-grey-lighten-4'"
+              icon
+              size="small"
+              rounded="lg"
+              class="mb-1"
+              @click="selectTool('stamp')"
+              :disabled="isPlacing || !userStampUrl"
+            >
+              <v-icon color="blue-darken-2">mdi-seal</v-icon>
+            </v-btn>
+          </template>
+        </v-tooltip>
+
         <v-tooltip location="right" text="Reject Stamp">
           <template #activator="{ props }">
             <v-btn
@@ -143,7 +160,7 @@
           <div class="text-caption text-center font-weight-bold mb-1" style="font-size: 10px;">SIZE: {{ globalFontSize }}</div>
           <v-number-input
             v-model="globalFontSize"
-            :min="15"
+            :min="8"
             :max="30"
             :step="1"
             control-variant="stacked"
@@ -225,6 +242,7 @@
       >
         <img v-if="activeTool === 'signature'" :src="userSignatureUrl" />
         <img v-else-if="activeTool === 'signature2'" :src="userSignature2Url" />
+        <img v-else-if="activeTool === 'stamp'" :src="userStampUrl" />
         
         <div v-else-if="activeTool === 'reject_stamp'" class="reject-content">
            <div class="reject-header">REJECTED</div>
@@ -259,6 +277,7 @@
 
         <img v-if="el.type === 'signature'" :src="userSignatureUrl" />
         <img v-else-if="el.type === 'signature2'" :src="userSignature2Url" />
+        <img v-else-if="el.type === 'stamp'" :src="userStampUrl" />
         
         <div v-else-if="el.type === 'reject_stamp'" class="reject-content">
            <div class="reject-header">REJECTED</div>
@@ -276,7 +295,7 @@
         >
         </div>
         
-        <div v-if="['signature','signature2','reject_stamp'].includes(el.type)" class="resize-handle" @mousedown.stop="startResize($event, index)"></div>
+        <div v-if="['signature','signature2','stamp','reject_stamp'].includes(el.type)" class="resize-handle" @mousedown.stop="startResize($event, index)"></div>
       </div>
     </div>
   </v-container>
@@ -310,6 +329,7 @@ const docStore = useDocumentStore()
 const pdfBlobUrl = ref(null)
 const userSignatureUrl = ref(null)
 const userSignature2Url = ref(null)
+const userStampUrl = ref(null)
 const userName = ref('')
 const userFull_Name = ref('')
 const pdfWrapper = ref(null)
@@ -317,7 +337,7 @@ const pdfWrapper = ref(null)
 // --- STATE ---
 const activeTool = ref(null)
 const isPlacing = ref(false)
-const globalFontSize = ref(10) // Default font size
+const globalFontSize = ref(12) // Default font size
 const placedElements = ref([])
 const tempTextContent = ref('') // Untuk menyimpan teks reject yang sudah diformat
 
@@ -365,6 +385,7 @@ const selectTool = (tool) => {
   // Atur lebar default
   if (tool === 'reject_stamp') tempWidth.value = 220
   else if (['text', 'date', 'name'].includes(tool)) tempWidth.value = 180
+  else if (tool === 'stamp') tempWidth.value = 120
   else tempWidth.value = 160
 }
 
@@ -388,6 +409,8 @@ const placeToDraft = () => {
     contentToSave = getTodayFormatted()
   } else if (activeTool.value === 'text') {
     contentToSave = ''
+  } else if (activeTool.value === 'stamp') {
+    contentToSave = userStampUrl.value
   }
 
   placedElements.value.push({
@@ -566,12 +589,15 @@ const fetchUserSignature = async () => {
        
        if (data.data.sign) userSignatureUrl.value = `${serverBase}/${data.data.sign}`
        if (data.data.sign2) userSignature2Url.value = `${serverBase}/${data.data.sign2}`
+       if (data.data.stamp) userStampUrl.value = `${serverBase}/${data.data.stamp}`
        
        userName.value = data.data.name || ''
        userFull_Name.value = data.data.full_name || ''
     }
   } catch(e) { console.error(e) }
 }
+
+
 
 onMounted(() => {
   loading.value = true
@@ -675,13 +701,36 @@ const stopDragToolbox = () => {
   width: 100%;
 }
 
+/* TEXT EDITOR CONTENT — FORCE PURE BLACK */
+.text-content,
+.text-content * {
+  color: #000000 !important;
+  -webkit-text-fill-color: #000000 !important; /* Safari & Chromium fix */
+  opacity: 1 !important;
+}
+
+/* cegah dark theme override */
 .text-content {
   width: 100%;
   outline: none;
-  font-family: 'Arial', sans-serif;
+  font-family: Arial, sans-serif;
   padding: 2px 5px;
   word-wrap: break-word;
+
+  /* putus hubungan dengan vuetify theme vars */
+  --v-theme-on-surface: 0,0,0 !important;
+  --v-theme-on-background: 0,0,0 !important;
+  --v-high-emphasis-opacity: 1 !important;
+  --v-medium-emphasis-opacity: 1 !important;
+  --v-disabled-opacity: 1 !important;
 }
+
+/* khusus jika dipakai di v-text-field / v-card / v-dialog */
+.v-theme--dark .text-content,
+.v-theme--light .text-content {
+  color: #000 !important;
+}
+
 
 .editable-text:empty:before {
   content: attr(data-placeholder);
